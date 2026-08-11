@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Podvision TV — Network Operations Portal</title>
+
+<!-- Alpine.js -->
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- Phosphor Icons -->
+<script src="https://unpkg.com/@phosphor-icons/web"></script>
+<!-- DM Sans -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ['DM Sans', 'system-ui', 'sans-serif'] },
+      colors: {
+        /* Podvision broadcast palette — broadcast gold on studio black */
+        brand: { 50:'#FFF9E8', 100:'#FFEFC4', 200:'#FFE195', 300:'#FFD056', 400:'#FFC02E', 500:'#FFB020', 600:'#E89100', 700:'#B36F00', 800:'#7A4B00', 900:'#4A2E00' },
+        ink:   { 950:'#06070B', 900:'#0A0C12', 850:'#0F1219', 800:'#141822', 750:'#1A1F2B', 700:'#222836', 600:'#2E3546', 500:'#414A5E', 400:'#6B7488', 300:'#98A1B4', 200:'#C6CCD8' },
+        live:  { 500:'#FF3D71', 600:'#E11D55' },
+        vod:   { 500:'#2DD4BF', 600:'#14B8A6' },
+        pro:   { 500:'#A78BFA', 600:'#8B5CF6' }
+      },
+      boxShadow: {
+        soft: '0 2px 8px -2px rgba(0,0,0,0.45), 0 4px 14px -6px rgba(0,0,0,0.35)',
+        medium: '0 8px 26px -8px rgba(0,0,0,0.6)',
+        glow: '0 0 0 1px rgba(255,176,32,0.35), 0 8px 30px -10px rgba(255,176,32,0.35)'
+      }
+    }
+  }
+}
+</script>
+
+<style>
+  [x-cloak]{display:none!important}
+
+  html,body{background:#06070B}
+  body{-webkit-font-smoothing:antialiased}
+
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-track{background:#0F1219}
+  ::-webkit-scrollbar-thumb{background:#2E3546;border-radius:10px}
+  ::-webkit-scrollbar-thumb:hover{background:#414A5E}
+
+  /* Safe-area insets (TV/mobile browsers with notches) */
+  :root{
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+  .safe-top{padding-top:calc(var(--sat) + 0px)}
+  .safe-bottom{padding-bottom:calc(var(--sab) + 0px)}
+  .safe-x{padding-left:var(--sal);padding-right:var(--sar)}
+
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes slideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes slideInR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes scaleIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+  @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.82)}}
+  @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+  @keyframes barGrow{from{transform:scaleY(.1)}to{transform:scaleY(1)}}
+
+  .animate-fade-in{animation:fadeIn .45s ease-out forwards}
+  .animate-slide-up{animation:slideUp .4s cubic-bezier(.16,1,.3,1) forwards}
+  .view-slide{animation:slideInR .35s cubic-bezier(.16,1,.3,1) forwards}
+  .animate-scale-in{animation:scaleIn .2s ease-out forwards}
+  .live-dot{animation:pulseDot 1.4s ease-in-out infinite}
+
+  .skeleton{background:linear-gradient(90deg,#141822 25%,#222836 50%,#141822 75%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:8px}
+
+  .card{background:#0F1219;border:1px solid #1A1F2B}
+  .card-hover{transition:border-color .18s ease, transform .18s ease, box-shadow .18s ease}
+  .card-hover:hover{border-color:#2E3546;transform:translateY(-2px);box-shadow:0 10px 30px -12px rgba(0,0,0,.75)}
+
+  /* 10-foot D-pad style focus ring used across tiles */
+  .focus-tile{transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease}
+  .focus-tile:hover,.focus-tile:focus-visible{outline:none;transform:scale(1.035);border-color:#FFB020;box-shadow:0 0 0 2px #FFB020, 0 12px 34px -12px rgba(255,176,32,.5)}
+
+  .row-scroll{scrollbar-width:thin}
+  .row-scroll::-webkit-scrollbar{height:6px}
+
+  .tap{min-height:44px;min-width:44px}
+
+  input,select,textarea{color-scheme:dark}
+  .fld{background:#0A0C12;border:1px solid #222836;color:#E7EAF0}
+  .fld:focus{outline:none;border-color:#FFB020;box-shadow:0 0 0 3px rgba(255,176,32,.16)}
+  .fld::placeholder{color:#414A5E}
+
+  .epg-track{background:repeating-linear-gradient(90deg,#0A0C12 0 159px,#1A1F2B 159px 160px)}
+  .nowline{box-shadow:0 0 12px 1px rgba(255,61,113,.7)}
+
+  .toggle{width:44px;height:24px;background:#222836;border-radius:999px;position:relative;transition:background .2s;cursor:pointer}
+  .toggle.on{background:#FFB020}
+  .toggle span{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:999px;background:#06070B;transition:transform .2s}
+  .toggle.on span{transform:translateX(20px)}
+
+  .ptr-spin{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body class="font-sans bg-ink-950 text-ink-200 antialiased safe-x" x-data="podvision()" x-init="boot()">
+
+<!-- ============ SPLASH ============ -->
+<div x-show="screen==='splash'" x-cloak
+     class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-ink-950"
+     x-transition:leave="transition ease-in duration-500" x-transition:leave-end="opacity-0">
+  <div class="relative animate-scale-in">
+    <div class="absolute -inset-10 bg-brand-500/20 blur-3xl rounded-full"></div>
+    <div class="relative flex items-center gap-3">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-glow">
+        <i class="ph-fill ph-broadcast text-ink-950 text-4xl"></i>
+      </div>
+      <div class="text-left">
+        <p class="text-3xl font-bold text-white tracking-tight">Podvision<span class="text-brand-500">.tv</span></p>
+        <p class="text-xs tracking-[0.3em] text-ink-400 uppercase">Podcast Variety Network</p>
+      </div>
+    </div>
+  </div>
+  <div class="mt-10 w-52 h-1 rounded-full bg-ink-800 overflow-hidden">
+    <div class="h-full bg-brand-500 transition-all duration-[1800ms] ease-out" :style="'width:'+splashProgress+'%'"></div>
+  </div>
+  <p class="mt-4 text-xs text-ink-500" x-text="splashMsg"></p>
+</div>
+
+<!-- ============ LOGIN ============ -->
+<div x-show="screen==='login'" x-cloak class="min-h-screen flex flex-col lg:flex-row animate-fade-in">
+  <!-- Brand panel -->
+  <div class="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-ink-900 p-12 flex-col justify-between">
+    <div class="absolute -top-24 -left-24 w-96 h-96 bg-brand-600/20 blur-3xl rounded-full"></div>
+    <div class="absolute bottom-0 right-0 w-96 h-96 bg-pro-600/10 blur-3xl rounded-full"></div>
+    <div class="relative flex items-center gap-3">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center">
+        <i class="ph-fill ph-broadcast text-ink-950 text-2xl"></i>
+      </div>
+      <div>
+        <p class="text-lg font-bold text-white leading-tight">Podvision<span class="text-brand-500">.tv</span></p>
+        <p class="text-[11px] tracking-[0.24em] text-ink-500 uppercase">Network Ops</p>
+      </div>
+    </div>
+
+    <div class="relative">
+      <h1 class="text-4xl font-bold text-white leading-tight">One source of truth for<br>every screen you ship.</h1>
+      <p class="mt-4 text-ink-400 max-w-md">Content metadata, the live guide, syndication feeds and ad state — published once, consumed natively by Roku, Apple TV, Fire TV, Google TV, iOS, Android and the web.</p>
+      <div class="mt-8 grid grid-cols-2 gap-3 max-w-md">
+        <template x-for="p in loginPlatforms" :key="p.name">
+          <div class="card rounded-xl px-4 py-3 flex items-center gap-3">
+            <i :class="p.icon" class="text-brand-500 text-xl"></i>
+            <div>
+              <p class="text-sm text-white font-medium" x-text="p.name"></p>
+              <p class="text-[11px] text-ink-500" x-text="p.stack"></p>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div class="relative flex items-center gap-6 text-xs text-ink-500">
+      <span class="flex items-center gap-2"><i class="ph ph-shield-check text-vod-500"></i> Bunny.net token playback</span>
+      <span class="flex items-center gap-2"><i class="ph ph-plugs-connected text-vod-500"></i> Maestro.io feeds</span>
+      <span class="flex items-center gap-2"><i class="ph ph-chart-line-up text-vod-500"></i> GAM / VideoElephant</span>
+    </div>
+  </div>
+
+  <!-- Form -->
+  <div class="w-full lg:w-1/2 flex items-center justify-center p-6 lg:p-10 bg-ink-950">
+    <div class="w-full max-w-md">
+      <div class="lg:hidden mb-8 flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center">
+          <i class="ph-fill ph-broadcast text-ink-950 text-2xl"></i>
+        </div>
+        <div>
+          <p class="text-lg font-bold text-white leading-tight">Podvision<span class="text-brand-500">.tv</span></p>
+          <p class="text-[11px] tracking-[0.24em] text-ink-500 uppercase">Network Ops</p>
+        </div>
+      </div>
+
+      <h2 class="text-2xl font-bold text-white">Sign in to the network portal</h2>
+      <p class="mt-2 text-sm text-ink-400">Demo credentials are pre-filled. Pick a role to see how permissions change.</p>
+
+      <div class="mt-6 grid grid-cols-3 gap-2">
+        <template x-for="r in roles" :key="r.id">
+          <button type="button" @click="activeRole = r.id"
+                  class="tap card rounded-xl px-2 py-3 text-center card-hover"
+                  :class="activeRole===r.id ? 'border-brand-500 bg-brand-500/10' : ''">
+            <i :class="r.icon" class="text-xl block mb-1" :style="activeRole===r.id?'color:#FFB020':'color:#6B7488'"></i>
+            <span class="text-[11px] font-medium block leading-tight" :class="activeRole===r.id?'text-white':'text-ink-400'" x-text="r.label"></span>
+          </button>
+        </template>
+      </div>
+
+      <form @submit.prevent="handleLogin()" class="mt-6 space-y-4">
+        <div>
+          <label class="text-xs font-medium text-ink-300">Work email</label>
+          <div class="relative mt-1.5">
+            <i class="ph ph-envelope-simple absolute left-3 top-1/2 -translate-y-1/2 text-ink-500"></i>
+            <input type="email" x-model="loginEmail" class="fld w-full rounded-xl pl-10 pr-3 py-3 text-sm" placeholder="you@podvision.tv">
+          </div>
+          <p x-show="errors.email" x-cloak class="mt-1 text-xs text-live-500" x-text="errors.email"></p>
+        </div>
+        <div>
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-medium text-ink-300">Password</label>
+            <a href="#" class="text-xs text-brand-500 hover:text-brand-400">Forgot?</a>
+          </div>
+          <div class="relative mt-1.5">
+            <i class="ph ph-lock-key absolute left-3 top-1/2 -translate-y-1/2 text-ink-500"></i>
+            <input :type="showPw?'text':'password'" x-model="loginPassword" class="fld w-full rounded-xl pl-10 pr-11 py-3 text-sm" placeholder="••••••••">
+            <button type="button" @click="showPw=!showPw" class="tap absolute right-1 top-1/2 -translate-y-1/2 px-3 text-ink-500 hover:text-ink-200">
+              <i :class="showPw?'ph ph-eye-slash':'ph ph-eye'"></i>
+            </button>
+          </div>
+          <p x-show="errors.password" x-cloak class="mt-1 text-xs text-live-500" x-text="errors.password"></p>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 text-xs text-ink-400 cursor-pointer">
+            <input type="checkbox" x-model="rememberMe" class="w-4 h-4 rounded border-ink-600 bg-ink-900 accent-brand-500">
+            Keep me signed in on this device
+          </label>
+        </div>
+
+        <button type="submit" :disabled="signingIn"
+                class="tap w-full rounded-xl bg-brand-500 hover:bg-brand-400 disabled:opacity-60 text-ink-950 font-semibold py-3.5 text-sm transition flex items-center justify-center gap-2">
+          <i x-show="signingIn" class="ph ph-circle-notch ptr-spin"></i>
+          <span x-text="signingIn?'Verifying entitlements…':'Sign in'"></span>
+        </button>
+      </form>
+
+      <div class="my-6 flex items-center gap-3">
+        <div class="h-px flex-1 bg-ink-800"></div><span class="text-[11px] text-ink-500 uppercase tracking-wider">or continue with</span><div class="h-px flex-1 bg-ink-800"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <template x-for="s in socialLogins" :key="s.name">
+          <button @click="toast(s.name+' SSO is stubbed in this demo','info')" class="tap card rounded-xl py-3 flex items-center justify-center gap-2 card-hover text-sm text-ink-300">
+            <i :class="s.icon" class="text-lg"></i><span x-text="s.name"></span>
+          </button>
+        </template>
+      </div>
+
+      <p class="mt-8 text-center text-xs text-ink-500">
+        New partner? <a href="#" @click.prevent="openModal('register')" class="text-brand-500 hover:text-brand-400 font-medium">Request a syndication account</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div x-show="screen==='app'" x-cloak class="min-h-screen">
+
+  <!-- Mobile overlay -->
+  <div x-show="sidebarOpen" x-cloak @click="sidebarOpen=false"
+       x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
+       x-transition:leave="transition ease-in duration-150" x-transition:leave-end="opacity-0"
+       class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 lg:hidden"></div>
+
+  <!-- Sidebar -->
+  <aside class="fixed inset-y-0 left-0 z-50 w-[262px] bg-ink-900 border-r border-ink-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col safe-top"
+         :class="{'translate-x-0': sidebarOpen}">
+    <div class="h-16 flex items-center justify-between px-5 border-b border-ink-800 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center">
+          <i class="ph-fill ph-broadcast text-ink-950 text-xl"></i>
+        </div>
+        <div>
+          <p class="text-sm font-bold text-white leading-tight">Podvision<span class="text-brand-500">.tv</span></p>
+          <p class="text-[10px] tracking-[0.2em] text-ink-500 uppercase">Network Ops</p>
+        </div>
+      </div>
+      <button @click="sidebarOpen=false" class="lg:hidden tap flex items-center justify-center text-ink-400"><i class="ph ph-x text-xl"></i></button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto p-3 space-y-5">
+      <template x-for="group in navGroups" :key="group.title">
+        <div>
+          <p class="px-3 mb-2 text-[10px] font-semibold tracking-[0.16em] text-ink-500 uppercase" x-text="group.title"></p>
+          <div class="space-y-0.5">
+            <template x-for="item in group.items" :key="item.id">
+              <button x-show="item.roles.includes(activeRole)" @click="go(item.id)"
+                      class="tap w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group"
+                      :class="view===item.id ? 'bg-brand-500/12 text-brand-400 font-medium' : 'text-ink-300 hover:bg-ink-800 hover:text-white'">
+                <i :class="item.icon" class="text-lg shrink-0"></i>
+                <span class="flex-1 text-left" x-text="item.label"></span>
+                <span x-show="item.badge" x-cloak class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                      :class="item.badgeTone==='live' ? 'bg-live-500/15 text-live-500' : 'bg-ink-700 text-ink-300'" x-text="item.badge"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+      </template>
+    </nav>
+
+    <div class="p-3 border-t border-ink-800 shrink-0 safe-bottom">
+      <div class="card rounded-xl p-3 mb-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] text-ink-400">Origin health</span>
+          <span class="flex items-center gap-1.5 text-[11px] text-vod-500"><span class="w-1.5 h-1.5 rounded-full bg-vod-500 live-dot"></span> All good</span>
+        </div>
+        <div class="flex items-end gap-1 h-8">
+          <template x-for="(h,i) in originHealth" :key="i">
+            <div class="flex-1 rounded-sm bg-vod-500/70 origin-bottom" :style="'height:'+h+'%;animation:barGrow .5s ease-out '+(i*0.03)+'s backwards'"></div>
+          </template>
+        </div>
+        <p class="mt-2 text-[10px] text-ink-500">Bunny.net edge · 99.98% 24h uptime</p>
+      </div>
+      <button @click="openModal('logout')" class="tap w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-ink-300 hover:bg-live-500/10 hover:text-live-500 transition">
+        <i class="ph ph-sign-out text-lg"></i> Sign out
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="lg:ml-[262px] min-h-screen flex flex-col"
+        @touchstart="ptrStart($event)" @touchmove="ptrMove($event)" @touchend="ptrEnd()">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-ink-900/95 backdrop-blur border-b border-ink-800 safe-top">
+      <div class="h-14 lg:h-16 flex items-center justify-between px-4 lg:px-8 gap-3">
+        <button @click="sidebarOpen=true" class="lg:hidden tap -ml-2 flex items-center justify-center text-ink-200"><i class="ph ph-list text-2xl"></i></button>
+
+        <div class="hidden lg:block min-w-0">
+          <div class="flex items-center gap-2 text-[11px] text-ink-500">
+            <span>Podvision TV</span><i class="ph ph-caret-right text-[10px]"></i><span class="text-ink-300" x-text="viewMeta().section"></span>
+          </div>
+          <h1 class="text-lg font-semibold text-white truncate" x-text="viewMeta().title"></h1>
+        </div>
+        <span class="lg:hidden font-semibold text-white text-sm truncate" x-text="viewMeta().title"></span>
+
+        <div class="flex items-center gap-2 lg:gap-3">
+          <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-live-500/10 border border-live-500/25">
+            <span class="w-1.5 h-1.5 rounded-full bg-live-500 live-dot"></span>
+            <span class="text-xs text-live-500 font-medium"><span x-text="liveViewers.toLocaleString()"></span> watching live</span>
+          </div>
+
+          <div class="hidden md:block relative">
+            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-ink-500 text-sm"></i>
+            <input type="search" x-model="globalSearch" placeholder="Search episodes, shows, feeds…"
+                   class="fld rounded-lg pl-9 pr-16 py-2 text-sm w-56 xl:w-72">
+            <kbd class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-ink-500 border border-ink-700 rounded px-1.5 py-0.5">⌘K</kbd>
+          </div>
+
+          <button @click="refresh()" class="tap hidden sm:flex items-center justify-center rounded-lg text-ink-400 hover:text-white hover:bg-ink-800 transition">
+            <i class="ph ph-arrows-clockwise text-xl" :class="refreshing?'ptr-spin':''"></i>
+          </button>
+
+          <div class="relative" @click.outside="notifOpen=false">
+            <button @click="notifOpen=!notifOpen" class="tap flex items-center justify-center rounded-lg text-ink-400 hover:text-white hover:bg-ink-800 transition relative">
+              <i class="ph ph-bell text-xl"></i>
+              <span x-show="unreadCount>0" class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-live-500 text-[9px] font-bold text-white flex items-center justify-center" x-text="unreadCount"></span>
+            </button>
+            <div x-show="notifOpen" x-cloak x-transition.origin.top.right
+                 class="absolute right-0 mt-2 w-80 card rounded-xl shadow-medium overflow-hidden z-40">
+              <div class="px-4 py-3 border-b border-ink-800 flex items-center justify-between">
+                <p class="text-sm font-semibold text-white">Network alerts</p>
+                <button @click="markAllRead()" class="text-[11px] text-brand-500 hover:text-brand-400">Mark all read</button>
+              </div>
+              <div class="max-h-80 overflow-y-auto divide-y divide-ink-800">
+                <template x-for="n in notifications" :key="n.id">
+                  <div class="px-4 py-3 flex gap-3 hover:bg-ink-850 transition" :class="!n.read?'bg-brand-500/[0.04]':''">
+                    <i :class="n.icon" class="text-lg mt-0.5" :style="'color:'+n.color"></i>
+                    <div class="min-w-0">
+                      <p class="text-xs text-white leading-snug" x-text="n.title"></p>
+                      <p class="text-[11px] text-ink-500 mt-0.5" x-text="n.time"></p>
+                    </div>
+                  </div>
+                </template>
+                <div x-show="notifications.length===0" x-cloak class="px-4 py-10 text-center">
+                  <i class="ph ph-bell-slash text-3xl text-ink-600"></i>
+                  <p class="mt-2 text-xs text-ink-500">No alerts. The network is quiet.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative" @click.outside="profileOpen=false">
+            <button @click="profileOpen=!profileOpen" class="tap flex items-center gap-2 pl-1 pr-2 rounded-lg hover:bg-ink-800 transition">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-pro-500 to-pro-600 flex items-center justify-center text-xs font-bold text-white">DM</div>
+              <div class="hidden xl:block text-left">
+                <p class="text-xs font-medium text-white leading-tight">Dana Mercer</p>
+                <p class="text-[10px] text-ink-500" x-text="roleLabel()"></p>
+              </div>
+              <i class="ph ph-caret-down text-xs text-ink-500 hidden xl:block"></i>
+            </button>
+            <div x-show="profileOpen" x-cloak x-transition.origin.top.right class="absolute right-0 mt-2 w-56 card rounded-xl shadow-medium overflow-hidden z-40">
+              <div class="px-4 py-3 border-b border-ink-800">
+                <p class="text-sm text-white font-medium">Dana Mercer</p>
+                <p class="text-[11px] text-ink-500">dana@podvision.tv</p>
+              </div>
+              <button @click="go('settings');profileOpen=false" class="tap w-full text-left px-4 py-2.5 text-sm text-ink-300 hover:bg-ink-800 flex items-center gap-2"><i class="ph ph-user-gear"></i> Account settings</button>
+              <button @click="go('apps');profileOpen=false" class="tap w-full text-left px-4 py-2.5 text-sm text-ink-300 hover:bg-ink-800 flex items-center gap-2"><i class="ph ph-device-mobile"></i> App releases</button>
+              <button @click="openModal('logout');profileOpen=false" class="tap w-full text-left px-4 py-2.5 text-sm text-live-500 hover:bg-live-500/10 flex items-center gap-2 border-t border-ink-800"><i class="ph ph-sign-out"></i> Sign out</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pull-to-refresh indicator -->
+      <div x-show="ptrOffset>0 || refreshing" x-cloak class="lg:hidden flex items-center justify-center overflow-hidden transition-all"
+           :style="'height:'+(refreshing?44:Math.min(ptrOffset,70))+'px'">
+        <div class="flex items-center gap-2 text-xs text-brand-500">
+          <i class="ph ph-arrow-clockwise" :class="refreshing?'ptr-spin':''" :style="!refreshing?('transform:rotate('+(ptrOffset*3)+'deg)'):''"></i>
+          <span x-text="refreshing ? 'Syncing feeds…' : (ptrOffset>60 ? 'Release to refresh' : 'Pull to refresh')"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section x-show="view==='dashboard'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="rounded-2xl p-5 lg:p-6 mb-6 relative overflow-hidden border border-ink-800 bg-gradient-to-r from-ink-900 via-ink-900 to-brand-900/30">
+        <div class="absolute -top-16 -right-10 w-72 h-72 bg-brand-500/10 blur-3xl rounded-full"></div>
+        <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs text-brand-500 font-medium uppercase tracking-wider" x-text="greeting()"></p>
+            <h2 class="text-xl lg:text-2xl font-bold text-white mt-1">Podvision is live on 7 platforms</h2>
+            <p class="text-sm text-ink-400 mt-1.5">Sunday primetime block started 42 minutes ago. Guide data last synced from Maestro.io at 8:14 PM ET.</p>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button @click="go('epg')" class="tap px-4 rounded-xl bg-brand-500 hover:bg-brand-400 text-ink-950 text-sm font-semibold transition flex items-center gap-2"><i class="ph ph-television-simple"></i> Open live guide</button>
+            <button @click="exportData('Network snapshot')" class="tap px-4 rounded-xl border border-ink-700 hover:border-ink-600 text-ink-200 text-sm transition flex items-center gap-2"><i class="ph ph-download-simple"></i> <span class="hidden sm:inline">Export</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-6 mb-6">
+        <template x-if="loading">
+          <template x-for="i in 4" :key="i"><div class="card rounded-2xl p-5"><div class="skeleton h-4 w-24 mb-4"></div><div class="skeleton h-8 w-32 mb-3"></div><div class="skeleton h-3 w-20"></div></div></template>
+        </template>
+        <template x-if="!loading">
+          <template x-for="k in kpis" :key="k.label">
+            <div class="card card-hover rounded-2xl p-5">
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="text-xs text-ink-400" x-text="k.label"></p>
+                  <p class="text-2xl font-bold text-white mt-1.5" x-text="k.value"></p>
+                </div>
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center" :style="'background:'+k.tint">
+                  <i :class="k.icon" class="text-xl" :style="'color:'+k.color"></i>
+                </div>
+              </div>
+              <div class="mt-3 flex items-center gap-2">
+                <span class="text-xs font-medium flex items-center gap-1" :class="k.up?'text-vod-500':'text-live-500'">
+                  <i :class="k.up?'ph ph-trend-up':'ph ph-trend-down'"></i><span x-text="k.delta"></span>
+                </span>
+                <span class="text-[11px] text-ink-500" x-text="k.sub"></span>
+              </div>
+            </div>
+          </template>
+        </template>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6 mb-6">
+        <div class="xl:col-span-2 card rounded-2xl p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Concurrent viewers, last 24 hours</h3>
+              <p class="text-[11px] text-ink-500 mt-0.5">Linear channels vs on-demand playback sessions</p>
+            </div>
+            <div class="flex gap-1 p-1 rounded-lg bg-ink-850 border border-ink-800">
+              <template x-for="r in ['24h','7d','30d']" :key="r">
+                <button @click="chartRange=r;drawCharts()" class="px-3 py-1.5 rounded-md text-xs transition"
+                        :class="chartRange===r?'bg-brand-500 text-ink-950 font-semibold':'text-ink-400 hover:text-white'" x-text="r"></button>
+              </template>
+            </div>
+          </div>
+          <div class="h-64"><canvas id="viewersChart"></canvas></div>
+        </div>
+        <div class="card rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-white">Watch time by platform</h3>
+          <p class="text-[11px] text-ink-500 mt-0.5 mb-5">Share of total hours this week</p>
+          <div class="h-48"><canvas id="platformChart"></canvas></div>
+          <div class="mt-4 space-y-2">
+            <template x-for="p in platformShare" :key="p.name">
+              <div class="flex items-center justify-between text-xs">
+                <span class="flex items-center gap-2 text-ink-300"><span class="w-2 h-2 rounded-full" :style="'background:'+p.color"></span><span x-text="p.name"></span></span>
+                <span class="text-ink-400" x-text="p.value+'%'"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Platform status + on now -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
+        <div class="xl:col-span-2 card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-ink-800 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-white">Platform build status</h3>
+            <button @click="go('apps')" class="text-xs text-brand-500 hover:text-brand-400">View releases</button>
+          </div>
+          <div class="divide-y divide-ink-800">
+            <template x-for="p in platforms" :key="p.name">
+              <div class="px-5 py-3.5 flex items-center gap-4 hover:bg-ink-850 transition">
+                <i :class="p.icon" class="text-xl text-ink-400 shrink-0"></i>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm text-white font-medium truncate" x-text="p.name"></p>
+                  <p class="text-[11px] text-ink-500 truncate" x-text="p.stack"></p>
+                </div>
+                <div class="hidden sm:block text-right shrink-0">
+                  <p class="text-xs text-ink-300" x-text="p.version"></p>
+                  <p class="text-[11px] text-ink-500" x-text="p.sessions + ' sessions'"></p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0"
+                      :class="p.status==='Live' ? 'bg-vod-500/15 text-vod-500' : p.status==='In review' ? 'bg-brand-500/15 text-brand-400' : 'bg-ink-700 text-ink-300'"
+                      x-text="p.status"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div class="card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-ink-800 flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-live-500 live-dot"></span>
+            <h3 class="text-sm font-semibold text-white">On now</h3>
+          </div>
+          <div class="divide-y divide-ink-800">
+            <template x-for="c in channels.slice(0,5)" :key="c.id">
+              <button @click="go('epg')" class="w-full px-5 py-3.5 flex items-center gap-3 hover:bg-ink-850 transition text-left">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0" :style="'background:'+c.tint+';color:'+c.color" x-text="c.short"></div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs text-white font-medium truncate" x-text="c.nowPlaying"></p>
+                  <p class="text-[11px] text-ink-500 truncate" x-text="c.name + ' · ends ' + c.endsAt"></p>
+                </div>
+                <span class="text-[11px] text-ink-400 shrink-0" x-text="c.viewers"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LIVE GUIDE (EPG) ============ -->
+    <section x-show="view==='epg'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6 mb-6">
+        <div class="xl:col-span-2 card rounded-2xl overflow-hidden">
+          <div class="relative aspect-video bg-ink-950">
+            <div class="absolute inset-0 bg-gradient-to-br from-brand-900/40 via-ink-950 to-pro-600/20"></div>
+            <div class="absolute inset-0 flex flex-col items-center justify-center px-6 pb-12 text-center">
+              <button @click="toast('Bunny.net signed token issued, ABR ladder 240p–1080p','success')"
+                      class="w-16 h-16 rounded-full bg-brand-500 hover:bg-brand-400 flex items-center justify-center transition shadow-glow">
+                <i class="ph-fill ph-play text-ink-950 text-3xl ml-1"></i>
+              </button>
+              <p class="mt-4 text-sm text-white font-medium" x-text="activeProgram.title"></p>
+              <p class="text-[11px] text-ink-400" x-text="activeProgram.channel + ' · ' + activeProgram.slot"></p>
+            </div>
+            <div class="absolute top-4 left-4 flex items-center gap-2">
+              <span class="px-2 py-1 rounded bg-live-500 text-[10px] font-bold text-white flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span> LIVE</span>
+              <span class="px-2 py-1 rounded bg-black/60 text-[10px] text-ink-200" x-text="activeProgram.rating"></span>
+              <span class="px-2 py-1 rounded bg-black/60 text-[10px] text-ink-200">CC</span>
+            </div>
+            <div class="absolute bottom-4 left-4 right-4">
+              <div class="h-1 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-live-500" style="width:47%"></div></div>
+              <div class="mt-2 flex items-center justify-between text-[11px] text-ink-300">
+                <span x-text="activeProgram.slot"></span>
+                <span class="flex items-center gap-3">
+                  <span class="flex items-center gap-1"><i class="ph ph-users"></i> <span x-text="activeProgram.viewers"></span></span>
+                  <span class="flex items-center gap-1"><i class="ph ph-wifi-high"></i> 5.8 Mbps</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-white truncate" x-text="activeProgram.title"></p>
+              <p class="text-[11px] text-ink-500 mt-0.5" x-text="activeProgram.desc"></p>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button @click="toast('Ad break scheduled: 2 pods, GAM waterfall primary','info')" class="tap px-3 rounded-lg border border-ink-700 text-xs text-ink-200 hover:border-ink-600 transition flex items-center gap-1.5"><i class="ph ph-megaphone-simple"></i> Ad breaks</button>
+              <button @click="openModal('program')" class="tap px-3 rounded-lg bg-ink-800 hover:bg-ink-700 text-xs text-white transition flex items-center gap-1.5"><i class="ph ph-info"></i> Details</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-white mb-4">Guide health</h3>
+          <div class="space-y-4">
+            <template x-for="g in guideHealth" :key="g.label">
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span class="text-ink-400" x-text="g.label"></span>
+                  <span class="text-white font-medium" x-text="g.value"></span>
+                </div>
+                <div class="h-1.5 rounded-full bg-ink-800 overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-700" :style="'width:'+g.pct+'%;background:'+g.color"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+          <div class="mt-5 pt-5 border-t border-ink-800 space-y-2.5">
+            <template x-for="s in guideSyncLog" :key="s.text">
+              <div class="flex gap-2.5 text-[11px]">
+                <i :class="s.icon" class="mt-0.5" :style="'color:'+s.color"></i>
+                <div><p class="text-ink-300 leading-snug" x-text="s.text"></p><p class="text-ink-500" x-text="s.time"></p></div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Time grid -->
+      <div class="card rounded-2xl overflow-hidden">
+        <div class="px-4 lg:px-5 py-4 border-b border-ink-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <h3 class="text-sm font-semibold text-white">Live guide</h3>
+            <span class="px-2 py-0.5 rounded bg-ink-800 text-[11px] text-ink-300">Sun, Aug 10 · ET</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex gap-1 p-1 rounded-lg bg-ink-850 border border-ink-800 overflow-x-auto row-scroll max-w-full">
+              <template x-for="f in guideFilters" :key="f">
+                <button @click="guideFilter=f" class="shrink-0 px-3 py-1.5 rounded-md text-xs transition whitespace-nowrap"
+                        :class="guideFilter===f?'bg-brand-500 text-ink-950 font-semibold':'text-ink-400 hover:text-white'" x-text="f"></button>
+              </template>
+            </div>
+            <button @click="guideOffset=Math.max(0,guideOffset-2)" class="tap px-2 rounded-lg border border-ink-700 text-ink-300 hover:text-white transition"><i class="ph ph-caret-left"></i></button>
+            <button @click="guideOffset=Math.min(8,guideOffset+2)" class="tap px-2 rounded-lg border border-ink-700 text-ink-300 hover:text-white transition"><i class="ph ph-caret-right"></i></button>
+          </div>
+        </div>
+
+        <template x-if="loading">
+          <div class="p-5 space-y-3">
+            <template x-for="i in 6" :key="i"><div class="flex gap-3"><div class="skeleton h-14 w-40 shrink-0"></div><div class="skeleton h-14 flex-1"></div></div></template>
+          </div>
+        </template>
+
+        <template x-if="!loading">
+          <div class="flex">
+            <!-- Channel column -->
+            <div class="w-[132px] lg:w-[190px] shrink-0 border-r border-ink-800 bg-ink-900">
+              <div class="h-10 border-b border-ink-800 flex items-center px-3 lg:px-4">
+                <span class="text-[10px] font-semibold tracking-wider text-ink-500 uppercase">Channel</span>
+              </div>
+              <template x-for="c in filteredChannels()" :key="c.id">
+                <div class="h-[74px] border-b border-ink-800 px-3 lg:px-4 flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0" :style="'background:'+c.tint+';color:'+c.color" x-text="c.short"></div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-medium text-white truncate" x-text="c.name"></p>
+                    <p class="text-[10px] text-ink-500" x-text="'CH ' + c.number"></p>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- Scrollable programme track -->
+            <div class="flex-1 overflow-x-auto row-scroll relative">
+              <div :style="'width:'+(timeSlots.length*160)+'px'">
+                <div class="h-10 border-b border-ink-800 flex sticky top-0 bg-ink-900 z-10">
+                  <template x-for="t in timeSlots" :key="t">
+                    <div class="w-[160px] shrink-0 px-3 flex items-center border-r border-ink-800">
+                      <span class="text-[11px] text-ink-400 font-medium" x-text="t"></span>
+                    </div>
+                  </template>
+                </div>
+                <div class="relative epg-track">
+                  <div class="absolute top-0 bottom-0 w-0.5 bg-live-500 nowline z-20 pointer-events-none" style="left:212px">
+                    <div class="absolute -top-0 -left-[18px] px-1.5 py-0.5 rounded bg-live-500 text-[9px] font-bold text-white">NOW</div>
+                  </div>
+                  <template x-for="c in filteredChannels()" :key="c.id">
+                    <div class="h-[74px] border-b border-ink-800 flex items-center gap-1 px-0.5">
+                      <template x-for="p in c.programs" :key="p.id">
+                        <button @click="selectProgram(c,p)" tabindex="0"
+                                class="focus-tile h-[64px] shrink-0 rounded-lg border px-3 py-2 text-left overflow-hidden"
+                                :style="'width:'+(p.span*160-8)+'px'"
+                                :class="p.now ? 'bg-brand-500/12 border-brand-500/50' : 'bg-ink-850 border-ink-800'">
+                          <div class="flex items-center gap-1.5">
+                            <span x-show="p.now" class="w-1.5 h-1.5 rounded-full bg-live-500 live-dot shrink-0"></span>
+                            <p class="text-xs font-medium truncate" :class="p.now?'text-white':'text-ink-200'" x-text="p.title"></p>
+                          </div>
+                          <p class="text-[10px] text-ink-500 truncate mt-0.5" x-text="p.host"></p>
+                          <div class="flex items-center gap-1.5 mt-1">
+                            <span class="px-1 rounded bg-ink-800 text-[9px] text-ink-400" x-text="p.rating"></span>
+                            <span x-show="p.cc" class="px-1 rounded bg-ink-800 text-[9px] text-ink-400">CC</span>
+                            <span x-show="p.ads" class="px-1 rounded bg-pro-600/20 text-[9px] text-pro-500" x-text="p.ads"></span>
+                          </div>
+                        </button>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <div x-show="!loading && filteredChannels().length===0" x-cloak class="py-16 text-center">
+          <i class="ph ph-television-simple text-4xl text-ink-600"></i>
+          <p class="mt-3 text-sm text-white font-medium">No channels in this genre</p>
+          <p class="text-xs text-ink-500 mt-1">Change the filter or map a new linear feed in Syndication.</p>
+          <button @click="guideFilter='All channels'" class="tap mt-4 px-4 rounded-lg bg-brand-500 text-ink-950 text-xs font-semibold">Show all channels</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VOD LIBRARY ============ -->
+    <section x-show="view==='library'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <!-- Netflix-style rows preview -->
+      <div class="card rounded-2xl p-4 lg:p-5 mb-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Home rows preview</h3>
+            <p class="text-[11px] text-ink-500 mt-0.5">Exactly what the CTV and mobile apps render from this feed. Drag order is saved per platform.</p>
+          </div>
+          <button @click="openModal('row')" class="tap px-3 rounded-lg border border-ink-700 text-xs text-ink-200 hover:border-brand-500 hover:text-brand-400 transition flex items-center gap-1.5"><i class="ph ph-rows"></i> <span class="hidden sm:inline">New row</span></button>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto row-scroll pb-2 mb-4">
+          <template x-for="cat in categories" :key="cat">
+            <button @click="activeCategory=cat" class="tap shrink-0 px-4 rounded-full text-xs whitespace-nowrap transition border"
+                    :class="activeCategory===cat?'bg-brand-500 border-brand-500 text-ink-950 font-semibold':'border-ink-700 text-ink-300 hover:border-ink-600'" x-text="cat"></button>
+          </template>
+        </div>
+
+        <template x-if="loading">
+          <div class="space-y-5">
+            <template x-for="i in 2" :key="i">
+              <div><div class="skeleton h-4 w-40 mb-3"></div><div class="flex gap-3"><template x-for="j in 5" :key="j"><div class="skeleton h-28 w-48 shrink-0"></div></template></div></div>
+            </template>
+          </div>
+        </template>
+
+        <template x-if="!loading">
+          <div class="space-y-6">
+            <template x-for="row in visibleRows()" :key="row.title">
+              <div>
+                <div class="flex items-center justify-between mb-2.5">
+                  <h4 class="text-sm font-medium text-white" x-text="row.title"></h4>
+                  <span class="text-[11px] text-ink-500" x-text="row.items.length + ' titles'"></span>
+                </div>
+                <div class="flex gap-3 overflow-x-auto row-scroll pb-2">
+                  <template x-for="item in row.items" :key="item.id">
+                    <button @click="openEpisode(item)" tabindex="0" class="focus-tile w-44 lg:w-52 shrink-0 rounded-xl overflow-hidden border border-ink-800 bg-ink-850 text-left">
+                      <div class="h-24 lg:h-28 relative flex items-end p-2.5" :style="'background:linear-gradient(135deg,'+item.c1+','+item.c2+')'">
+                        <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/55 text-[9px] text-white" x-text="item.duration"></span>
+                        <span x-show="item.premium" class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-pro-600 text-[9px] font-bold text-white">PREMIUM</span>
+                        <p class="relative text-xs font-semibold text-white leading-tight drop-shadow" x-text="item.show"></p>
+                      </div>
+                      <div class="p-2.5">
+                        <p class="text-[11px] text-ink-200 truncate" x-text="item.title"></p>
+                        <div class="flex items-center gap-1.5 mt-1.5">
+                          <span class="px-1 rounded bg-ink-800 text-[9px] text-ink-400" x-text="item.rating"></span>
+                          <span class="px-1 rounded bg-ink-800 text-[9px] text-ink-400" x-text="item.cc?'CC':'—'"></span>
+                          <span class="text-[9px] text-ink-500 ml-auto" x-text="item.views"></span>
+                        </div>
+                        <div x-show="item.progress>0" class="mt-2 h-0.5 rounded-full bg-ink-700 overflow-hidden">
+                          <div class="h-full bg-brand-500" :style="'width:'+item.progress+'%'"></div>
+                        </div>
+                      </div>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <div x-show="visibleRows().length===0" class="py-14 text-center">
+              <i class="ph ph-film-slate text-4xl text-ink-600"></i>
+              <p class="mt-3 text-sm text-white font-medium">Nothing tagged with this category yet</p>
+              <p class="text-xs text-ink-500 mt-1">Tag episodes in the library table below and they show up here instantly.</p>
+              <button @click="activeCategory='All'" class="tap mt-4 px-4 rounded-lg bg-brand-500 text-ink-950 text-xs font-semibold">Reset filter</button>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Episode table -->
+      <div class="card rounded-2xl overflow-hidden">
+        <div class="px-4 lg:px-5 py-4 border-b border-ink-800 flex flex-col lg:flex-row lg:items-center gap-3">
+          <div class="relative flex-1">
+            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-ink-500 text-sm"></i>
+            <input type="search" x-model="episodeSearch" placeholder="Search episodes, shows or Bunny IDs…" class="fld w-full rounded-lg pl-9 pr-3 py-2.5 text-sm">
+          </div>
+          <div class="flex gap-2">
+            <select x-model="episodeStatus" class="fld rounded-lg px-3 py-2.5 text-sm flex-1 lg:flex-none">
+              <option>All statuses</option><option>Published</option><option>Scheduled</option><option>Transcoding</option><option>Draft</option>
+            </select>
+            <select x-model="episodeRating" class="fld rounded-lg px-3 py-2.5 text-sm flex-1 lg:flex-none">
+              <option>All ratings</option><option>TV-G</option><option>TV-PG</option><option>TV-14</option><option>TV-MA</option>
+            </select>
+            <button @click="exportData('Episode library')" class="tap px-3 rounded-lg border border-ink-700 text-ink-300 hover:text-white transition"><i class="ph ph-download-simple"></i></button>
+          </div>
+        </div>
+
+        <!-- desktop table -->
+        <div class="hidden lg:block overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-ink-800 bg-ink-900">
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Episode</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Podcaster</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Rating / CC</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Source</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Views</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Status</th>
+                <th class="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-800">
+              <template x-for="e in pagedEpisodes()" :key="e.id">
+                <tr class="hover:bg-ink-850 transition">
+                  <td class="px-5 py-3.5">
+                    <div class="flex items-center gap-3">
+                      <div class="w-12 h-8 rounded shrink-0" :style="'background:linear-gradient(135deg,'+e.c1+','+e.c2+')'"></div>
+                      <div class="min-w-0">
+                        <p class="text-sm text-white truncate max-w-[260px]" x-text="e.title"></p>
+                        <p class="text-[11px] text-ink-500" x-text="e.show + ' · ' + e.duration"></p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5 text-sm text-ink-300" x-text="e.podcaster"></td>
+                  <td class="px-5 py-3.5">
+                    <span class="px-1.5 py-0.5 rounded bg-ink-800 text-[11px] text-ink-300" x-text="e.rating"></span>
+                    <span class="ml-1 px-1.5 py-0.5 rounded text-[11px]" :class="e.cc?'bg-vod-500/15 text-vod-500':'bg-ink-800 text-ink-500'" x-text="e.cc?'CC '+e.langs:'No CC'"></span>
+                  </td>
+                  <td class="px-5 py-3.5"><span class="text-[11px] text-ink-400 font-mono" x-text="e.source"></span></td>
+                  <td class="px-5 py-3.5 text-sm text-ink-300" x-text="e.views"></td>
+                  <td class="px-5 py-3.5">
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-medium" :class="statusTone(e.status)" x-text="e.status"></span>
+                  </td>
+                  <td class="px-5 py-3.5 text-right">
+                    <button @click="openEpisode(e)" class="tap px-2 text-ink-500 hover:text-brand-500 transition"><i class="ph ph-dots-three-vertical text-lg"></i></button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- mobile cards -->
+        <div class="lg:hidden divide-y divide-ink-800">
+          <template x-for="e in pagedEpisodes()" :key="e.id">
+            <div class="p-4">
+              <div class="flex gap-3">
+                <div class="w-16 h-11 rounded shrink-0" :style="'background:linear-gradient(135deg,'+e.c1+','+e.c2+')'"></div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm text-white leading-snug" x-text="e.title"></p>
+                  <p class="text-[11px] text-ink-500 mt-0.5" x-text="e.show + ' · ' + e.podcaster"></p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] h-fit shrink-0" :class="statusTone(e.status)" x-text="e.status"></span>
+              </div>
+              <div class="mt-3 flex items-center gap-2 text-[11px] text-ink-400">
+                <span class="px-1.5 py-0.5 rounded bg-ink-800" x-text="e.rating"></span>
+                <span class="px-1.5 py-0.5 rounded bg-ink-800" x-text="e.duration"></span>
+                <span class="ml-auto" x-text="e.views + ' views'"></span>
+              </div>
+              <div class="mt-3 flex gap-2">
+                <button @click="openEpisode(e)" class="tap flex-1 rounded-lg bg-ink-800 text-xs text-white">Details</button>
+                <button @click="toast('Signed playback URL copied','success')" class="tap flex-1 rounded-lg bg-brand-500 text-xs font-semibold text-ink-950">Copy link</button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div x-show="filteredEpisodes().length===0" x-cloak class="py-16 text-center">
+          <i class="ph ph-magnifying-glass text-4xl text-ink-600"></i>
+          <p class="mt-3 text-sm text-white font-medium">No episodes match that search</p>
+          <p class="text-xs text-ink-500 mt-1">Try a different show name, or clear the filters.</p>
+          <button @click="episodeSearch='';episodeStatus='All statuses';episodeRating='All ratings'" class="tap mt-4 px-4 rounded-lg bg-brand-500 text-ink-950 text-xs font-semibold">Clear filters</button>
+        </div>
+
+        <div x-show="filteredEpisodes().length>0" class="px-4 lg:px-5 py-3.5 border-t border-ink-800 flex items-center justify-between">
+          <p class="text-[11px] text-ink-500">Showing <span x-text="pagedEpisodes().length"></span> of <span x-text="filteredEpisodes().length"></span> episodes</p>
+          <div class="flex gap-1">
+            <button @click="page=Math.max(1,page-1)" class="tap px-3 rounded-lg border border-ink-700 text-xs text-ink-300 hover:text-white transition">Prev</button>
+            <template x-for="p in totalPages()" :key="p">
+              <button @click="page=p" class="tap w-10 rounded-lg text-xs transition" :class="page===p?'bg-brand-500 text-ink-950 font-semibold':'border border-ink-700 text-ink-300'" x-text="p"></button>
+            </template>
+            <button @click="page=Math.min(totalPages(),page+1)" class="tap px-3 rounded-lg border border-ink-700 text-xs text-ink-300 hover:text-white transition">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PODCASTERS ============ -->
+    <section x-show="view==='podcasters'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Podcaster tiles</h2>
+          <p class="text-sm text-ink-400 mt-1">Talent cards rendered as a dedicated row on every platform. Order and artwork sync down within 60 seconds.</p>
+        </div>
+        <div class="flex gap-2">
+          <div class="relative flex-1 lg:w-64">
+            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-ink-500 text-sm"></i>
+            <input type="search" x-model="podcasterSearch" placeholder="Search talent…" class="fld w-full rounded-lg pl-9 pr-3 py-2.5 text-sm">
+          </div>
+          <button @click="openModal('podcaster')" class="tap px-4 rounded-lg bg-brand-500 hover:bg-brand-400 text-ink-950 text-sm font-semibold transition flex items-center gap-2"><i class="ph ph-plus"></i> <span class="hidden sm:inline">Add</span></button>
+        </div>
+      </div>
+
+      <template x-if="loading">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <template x-for="i in 8" :key="i"><div class="card rounded-2xl p-5"><div class="skeleton h-14 w-14 rounded-full mb-4"></div><div class="skeleton h-4 w-28 mb-2"></div><div class="skeleton h-3 w-20"></div></div></template>
+        </div>
+      </template>
+
+      <template x-if="!loading">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <template x-for="p in filteredPodcasters()" :key="p.id">
+            <div tabindex="0" class="focus-tile card rounded-2xl p-5 cursor-pointer" @click="openPodcaster(p)">
+              <div class="flex items-start justify-between">
+                <div class="w-14 h-14 rounded-full flex items-center justify-center text-base font-bold" :style="'background:linear-gradient(135deg,'+p.c1+','+p.c2+');color:#06070B'" x-text="p.initials"></div>
+                <span class="px-2 py-1 rounded-full text-[10px] font-medium" :class="p.live?'bg-live-500/15 text-live-500':'bg-ink-800 text-ink-400'" x-text="p.live?'On air':'Off air'"></span>
+              </div>
+              <p class="mt-4 text-sm font-semibold text-white" x-text="p.name"></p>
+              <p class="text-[11px] text-ink-500" x-text="p.show"></p>
+              <div class="mt-4 grid grid-cols-3 gap-2 pt-4 border-t border-ink-800">
+                <div><p class="text-sm font-semibold text-white" x-text="p.episodes"></p><p class="text-[10px] text-ink-500">Episodes</p></div>
+                <div><p class="text-sm font-semibold text-white" x-text="p.subs"></p><p class="text-[10px] text-ink-500">Followers</p></div>
+                <div><p class="text-sm font-semibold text-vod-500" x-text="p.revenue"></p><p class="text-[10px] text-ink-500">Rev share</p></div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <div x-show="!loading && filteredPodcasters().length===0" x-cloak class="card rounded-2xl py-16 text-center">
+        <i class="ph ph-microphone-stage text-4xl text-ink-600"></i>
+        <p class="mt-3 text-sm text-white font-medium">No podcasters found</p>
+        <p class="text-xs text-ink-500 mt-1">Add talent to build out the dedicated tile row on TV and mobile.</p>
+        <button @click="openModal('podcaster')" class="tap mt-4 px-4 rounded-lg bg-brand-500 text-ink-950 text-xs font-semibold">Add a podcaster</button>
+      </div>
+    </section>
+
+    <!-- ============ SYNDICATION ============ -->
+    <section x-show="view==='syndication'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <template x-for="s in syndicationStats" :key="s.label">
+          <div class="card rounded-2xl p-5">
+            <p class="text-xs text-ink-400" x-text="s.label"></p>
+            <p class="text-2xl font-bold text-white mt-1.5" x-text="s.value"></p>
+            <p class="text-[11px] mt-2" :style="'color:'+s.color" x-text="s.note"></p>
+          </div>
+        </template>
+      </div>
+
+      <div class="card rounded-2xl overflow-hidden">
+        <div class="px-4 lg:px-5 py-4 border-b border-ink-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Universal syndicator</h3>
+            <p class="text-[11px] text-ink-500 mt-0.5">Map any XML, MRSS, JSON or VAST source to Podvision fields. No code deploys, changes go live on the next ingest.</p>
+          </div>
+          <button @click="openModal('feed')" class="tap px-4 rounded-lg bg-brand-500 hover:bg-brand-400 text-ink-950 text-sm font-semibold transition flex items-center gap-2"><i class="ph ph-plus"></i> Add feed</button>
+        </div>
+
+        <div class="hidden lg:block overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-ink-800 bg-ink-900">
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Feed</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Type</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Mapped to</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Items</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Last ingest</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Active</th>
+                <th class="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-800">
+              <template x-for="f in feeds" :key="f.id">
+                <tr class="hover:bg-ink-850 transition">
+                  <td class="px-5 py-3.5">
+                    <p class="text-sm text-white" x-text="f.name"></p>
+                    <p class="text-[11px] text-ink-500 font-mono truncate max-w-[260px]" x-text="f.url"></p>
+                  </td>
+                  <td class="px-5 py-3.5"><span class="px-2 py-1 rounded text-[11px] font-medium" :class="feedTone(f.type)" x-text="f.type"></span></td>
+                  <td class="px-5 py-3.5 text-sm text-ink-300" x-text="f.mapped"></td>
+                  <td class="px-5 py-3.5 text-sm text-ink-300" x-text="f.items"></td>
+                  <td class="px-5 py-3.5">
+                    <p class="text-sm text-ink-300" x-text="f.last"></p>
+                    <p class="text-[11px]" :class="f.errors>0?'text-live-500':'text-ink-500'" x-text="f.errors>0 ? f.errors+' skipped items' : 'clean'"></p>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <div class="toggle" :class="f.active?'on':''" @click="f.active=!f.active;toast(f.name+(f.active?' enabled':' paused'),'success')"><span></span></div>
+                  </td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <button @click="toast('Re-ingesting '+f.name+'…','info')" class="tap px-2 text-ink-500 hover:text-brand-500 transition"><i class="ph ph-arrows-clockwise"></i></button>
+                    <button @click="removeFeed(f)" class="tap px-2 text-ink-500 hover:text-live-500 transition"><i class="ph ph-trash"></i></button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="lg:hidden divide-y divide-ink-800">
+          <template x-for="f in feeds" :key="f.id">
+            <div class="p-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-sm text-white" x-text="f.name"></p>
+                  <p class="text-[11px] text-ink-500 font-mono truncate" x-text="f.url"></p>
+                </div>
+                <div class="toggle shrink-0" :class="f.active?'on':''" @click="f.active=!f.active"><span></span></div>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+                <span class="px-2 py-1 rounded" :class="feedTone(f.type)" x-text="f.type"></span>
+                <span class="text-ink-400" x-text="f.items + ' items'"></span>
+                <span class="text-ink-500 ml-auto" x-text="f.last"></span>
+              </div>
+              <div class="mt-3 flex gap-2">
+                <button @click="toast('Re-ingesting '+f.name+'…','info')" class="tap flex-1 rounded-lg bg-ink-800 text-xs text-white">Re-ingest</button>
+                <button @click="removeFeed(f)" class="tap flex-1 rounded-lg border border-live-500/40 text-xs text-live-500">Remove</button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div x-show="feeds.length===0" x-cloak class="py-16 text-center">
+          <i class="ph ph-rss text-4xl text-ink-600"></i>
+          <p class="mt-3 text-sm text-white font-medium">No syndication feeds mapped</p>
+          <p class="text-xs text-ink-500 mt-1">Point Podvision at a partner XML or JSON URL and map the fields once.</p>
+          <button @click="openModal('feed')" class="tap mt-4 px-4 rounded-lg bg-brand-500 text-ink-950 text-xs font-semibold">Add your first feed</button>
+        </div>
+      </div>
+
+      <div class="card rounded-2xl mt-6 p-5">
+        <h3 class="text-sm font-semibold text-white mb-4">Ingest activity</h3>
+        <div class="space-y-3">
+          <template x-for="a in ingestLog" :key="a.id">
+            <div class="flex gap-3 items-start">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :style="'background:'+a.tint"><i :class="a.icon" :style="'color:'+a.color"></i></div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-ink-200 leading-snug" x-text="a.text"></p>
+                <p class="text-[11px] text-ink-500 mt-0.5" x-text="a.time"></p>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AD SERVER ============ -->
+    <section x-show="view==='ads'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <template x-for="a in adStats" :key="a.label">
+          <div class="card rounded-2xl p-5">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-xs text-ink-400" x-text="a.label"></p>
+                <p class="text-2xl font-bold text-white mt-1.5" x-text="a.value"></p>
+              </div>
+              <i :class="a.icon" class="text-xl" :style="'color:'+a.color"></i>
+            </div>
+            <p class="text-[11px] text-ink-500 mt-2" x-text="a.note"></p>
+          </div>
+        </template>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6 mb-6">
+        <div class="xl:col-span-2 card rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-white">Fill rate vs house-ad fallback</h3>
+          <p class="text-[11px] text-ink-500 mt-0.5 mb-5">Any VAST response slower than 3 seconds is abandoned and the house promo plays instead. Viewers never see a black screen.</p>
+          <div class="h-64"><canvas id="adChart"></canvas></div>
+        </div>
+        <div class="card rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-white mb-4">Player ad rules</h3>
+          <div class="space-y-4">
+            <template x-for="r in adRules" :key="r.label">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-xs text-white" x-text="r.label"></p>
+                  <p class="text-[11px] text-ink-500" x-text="r.detail"></p>
+                </div>
+                <div class="toggle shrink-0" :class="r.on?'on':''" @click="r.on=!r.on;toast(r.label+(r.on?' on':' off'),'success')"><span></span></div>
+              </div>
+            </template>
+          </div>
+          <div class="mt-5 pt-5 border-t border-ink-800">
+            <label class="text-xs text-ink-400">VAST timeout</label>
+            <div class="flex items-center gap-3 mt-2">
+              <input type="range" min="1" max="8" x-model="vastTimeout" class="flex-1 accent-brand-500">
+              <span class="text-sm font-semibold text-brand-500 w-10 text-right" x-text="vastTimeout+'s'"></span>
+            </div>
+            <p class="text-[11px] text-ink-500 mt-2">Recommended 3s. Above 5s viewers start dropping on Roku.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card rounded-2xl overflow-hidden">
+        <div class="px-4 lg:px-5 py-4 border-b border-ink-800 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">VAST / VMAP tags</h3>
+          <button @click="openModal('tag')" class="tap px-3 rounded-lg border border-ink-700 text-xs text-ink-200 hover:border-brand-500 hover:text-brand-400 transition flex items-center gap-1.5"><i class="ph ph-plus"></i> Add tag</button>
+        </div>
+        <div class="hidden lg:block overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-ink-800 bg-ink-900">
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Tag</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Source</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Placement</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Impressions</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Fill</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Revenue</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-800">
+              <template x-for="t in adTags" :key="t.id">
+                <tr class="hover:bg-ink-850 transition">
+                  <td class="px-5 py-3.5 text-sm text-white" x-text="t.name"></td>
+                  <td class="px-5 py-3.5"><span class="px-2 py-1 rounded bg-ink-800 text-[11px] text-ink-300" x-text="t.source"></span></td>
+                  <td class="px-5 py-3.5 text-sm text-ink-300" x-text="t.placement"></td>
+                  <td class="px-5 py-3.5 text-sm text-ink-300" x-text="t.impressions"></td>
+                  <td class="px-5 py-3.5">
+                    <div class="flex items-center gap-2">
+                      <div class="w-16 h-1.5 rounded-full bg-ink-800 overflow-hidden"><div class="h-full rounded-full" :style="'width:'+t.fill+'%;background:'+(t.fill>85?'#2DD4BF':t.fill>70?'#FFB020':'#FF3D71')"></div></div>
+                      <span class="text-[11px] text-ink-400" x-text="t.fill+'%'"></span>
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5 text-sm text-vod-500 font-medium" x-text="t.revenue"></td>
+                  <td class="px-5 py-3.5"><span class="px-2.5 py-1 rounded-full text-[11px] font-medium" :class="t.status==='Active'?'bg-vod-500/15 text-vod-500':'bg-ink-700 text-ink-300'" x-text="t.status"></span></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div class="lg:hidden divide-y divide-ink-800">
+          <template x-for="t in adTags" :key="t.id">
+            <div class="p-4">
+              <div class="flex items-start justify-between">
+                <div><p class="text-sm text-white" x-text="t.name"></p><p class="text-[11px] text-ink-500" x-text="t.source + ' · ' + t.placement"></p></div>
+                <span class="px-2 py-0.5 rounded-full text-[10px]" :class="t.status==='Active'?'bg-vod-500/15 text-vod-500':'bg-ink-700 text-ink-300'" x-text="t.status"></span>
+              </div>
+              <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div><p class="text-xs text-white" x-text="t.impressions"></p><p class="text-[10px] text-ink-500">Impr.</p></div>
+                <div><p class="text-xs text-white" x-text="t.fill+'%'"></p><p class="text-[10px] text-ink-500">Fill</p></div>
+                <div><p class="text-xs text-vod-500" x-text="t.revenue"></p><p class="text-[10px] text-ink-500">Revenue</p></div>
+              </div>
+            </div>
+          </template>
+        </div>
+        <div x-show="adTags.length===0" x-cloak class="py-16 text-center">
+          <i class="ph ph-megaphone-simple text-4xl text-ink-600"></i>
+          <p class="mt-3 text-sm text-white font-medium">No ad tags configured</p>
+          <p class="text-xs text-ink-500 mt-1">Paste a GAM or VideoElephant VAST URL to start monetising the network.</p>
+          <button @click="openModal('tag')" class="tap mt-4 px-4 rounded-lg bg-brand-500 text-ink-950 text-xs font-semibold">Add a tag</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEWERS / ENTITLEMENTS ============ -->
+    <section x-show="view==='viewers'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <template x-for="v in viewerStats" :key="v.label">
+          <div class="card rounded-2xl p-5">
+            <p class="text-xs text-ink-400" x-text="v.label"></p>
+            <p class="text-2xl font-bold text-white mt-1.5" x-text="v.value"></p>
+            <p class="text-[11px] mt-2" :style="'color:'+v.color" x-text="v.note"></p>
+          </div>
+        </template>
+      </div>
+
+      <div class="card rounded-2xl overflow-hidden">
+        <div class="px-4 lg:px-5 py-4 border-b border-ink-800 flex flex-col lg:flex-row lg:items-center gap-3">
+          <div class="relative flex-1">
+            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-ink-500 text-sm"></i>
+            <input type="search" x-model="viewerSearch" placeholder="Search by name or email…" class="fld w-full rounded-lg pl-9 pr-3 py-2.5 text-sm">
+          </div>
+          <div class="flex gap-2">
+            <select x-model="viewerPlan" class="fld rounded-lg px-3 py-2.5 text-sm flex-1 lg:flex-none">
+              <option>All plans</option><option>Free</option><option>Premium</option><option>Founding</option>
+            </select>
+            <button @click="exportData('Viewer list')" class="tap px-3 rounded-lg border border-ink-700 text-ink-300 hover:text-white transition"><i class="ph ph-download-simple"></i></button>
+          </div>
+        </div>
+
+        <div class="hidden lg:block overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-ink-800 bg-ink-900">
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Viewer</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Plan</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Devices</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Continue watching</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Watch time</th>
+                <th class="text-left px-5 py-3 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">Signed up via</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-800">
+              <template x-for="v in filteredViewers()" :key="v.id">
+                <tr class="hover:bg-ink-850 transition">
+                  <td class="px-5 py-3.5">
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold" :style="'background:'+v.tint+';color:'+v.color" x-text="v.initials"></div>
+                      <div><p class="text-sm text-white" x-text="v.name"></p><p class="text-[11px] text-ink-500" x-text="v.email"></p></div>
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5"><span class="px-2.5 py-1 rounded-full text-[11px] font-medium" :class="v.plan==='Premium'?'bg-pro-600/20 text-pro-500':v.plan==='Founding'?'bg-brand-500/15 text-brand-400':'bg-ink-800 text-ink-300'" x-text="v.plan"></span></td>
+                  <td class="px-5 py-3.5">
+                    <div class="flex gap-1.5">
+                      <template x-for="d in v.devices" :key="d"><i :class="deviceIcon(d)" class="text-lg text-ink-400" :title="d"></i></template>
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <p class="text-sm text-ink-300 truncate max-w-[220px]" x-text="v.resume"></p>
+                    <div class="mt-1 w-28 h-1 rounded-full bg-ink-800 overflow-hidden"><div class="h-full bg-brand-500" :style="'width:'+v.progress+'%'"></div></div>
+                  </td>
+                  <td class="px-5 py-3.5 text-sm text-ink-300" x-text="v.hours"></td>
+                  <td class="px-5 py-3.5"><span class="text-[11px] text-ink-400 flex items-center gap-1.5"><i :class="v.authIcon"></i> <span x-text="v.auth"></span></span></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="lg:hidden divide-y divide-ink-800">
+          <template x-for="v in filteredViewers()" :key="v.id">
+            <div class="p-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0" :style="'background:'+v.tint+';color:'+v.color" x-text="v.initials"></div>
+                <div class="min-w-0 flex-1"><p class="text-sm text-white truncate" x-text="v.name"></p><p class="text-[11px] text-ink-500 truncate" x-text="v.email"></p></div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] shrink-0" :class="v.plan==='Premium'?'bg-pro-600/20 text-pro-500':'bg-ink-800 text-ink-300'" x-text="v.plan"></span>
+              </div>
+              <p class="mt-3 text-[11px] text-ink-400">Resuming <span class="text-ink-200" x-text="v.resume"></span></p>
+              <div class="mt-2 h-1 rounded-full bg-ink-800 overflow-hidden"><div class="h-full bg-brand-500" :style="'width:'+v.progress+'%'"></div></div>
+            </div>
+          </template>
+        </div>
+
+        <div x-show="filteredViewers().length===0" x-cloak class="py-16 text-center">
+          <i class="ph ph-users-three text-4xl text-ink-600"></i>
+          <p class="mt-3 text-sm text-white font-medium">No viewers match that filter</p>
+          <p class="text-xs text-ink-500 mt-1">Clear the search to see the full audience list.</p>
+          <button @click="viewerSearch='';viewerPlan='All plans'" class="tap mt-4 px-4 rounded-lg bg-brand-500 text-ink-950 text-xs font-semibold">Clear filters</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DEVICE PAIRING ============ -->
+    <section x-show="view==='devices'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6 mb-6">
+        <div class="card rounded-2xl p-5 lg:p-6 flex flex-col items-center text-center">
+          <p class="text-sm font-semibold text-white">TV activation</p>
+          <p class="text-[11px] text-ink-500 mt-1">Codes expire after 10 minutes. Handshake returns a device token bound to the account.</p>
+          <div class="mt-5 w-36 h-36 rounded-2xl bg-white p-3 flex items-center justify-center">
+            <div class="grid grid-cols-8 gap-0.5">
+              <template x-for="q in qrCells" :key="q.i">
+                <div class="w-3 h-3 rounded-[1px]" :style="'background:'+(q.on?'#06070B':'#ffffff')"></div>
+              </template>
+            </div>
+          </div>
+          <p class="mt-5 text-3xl font-bold tracking-[0.35em] text-brand-500" x-text="pairCode"></p>
+          <p class="text-[11px] text-ink-500 mt-1">podvision.tv/activate</p>
+          <button @click="rotateCode()" class="tap mt-4 px-4 rounded-lg border border-ink-700 text-xs text-ink-200 hover:border-brand-500 hover:text-brand-400 transition">Generate new code</button>
+        </div>
+
+        <div class="xl:col-span-2 card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-ink-800 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-white">Paired devices</h3>
+            <span class="text-[11px] text-ink-500" x-text="pairedDevices.length + ' active'"></span>
+          </div>
+          <div class="divide-y divide-ink-800">
+            <template x-for="d in pairedDevices" :key="d.id">
+              <div class="px-5 py-3.5 flex items-center gap-4">
+                <i :class="deviceIcon(d.platform)" class="text-2xl text-ink-400 shrink-0"></i>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm text-white truncate" x-text="d.label"></p>
+                  <p class="text-[11px] text-ink-500 truncate" x-text="d.account + ' · ' + d.location"></p>
+                </div>
+                <div class="hidden sm:block text-right shrink-0">
+                  <p class="text-[11px] text-ink-300" x-text="d.lastSeen"></p>
+                  <p class="text-[11px] text-ink-500 font-mono" x-text="d.token"></p>
+                </div>
+                <button @click="revokeDevice(d)" class="tap px-2 text-ink-500 hover:text-live-500 transition shrink-0"><i class="ph ph-x-circle text-lg"></i></button>
+              </div>
+            </template>
+          </div>
+          <div x-show="pairedDevices.length===0" x-cloak class="py-16 text-center">
+            <i class="ph ph-device-tablet text-4xl text-ink-600"></i>
+            <p class="mt-3 text-sm text-white font-medium">No devices paired</p>
+            <p class="text-xs text-ink-500 mt-1">Enter the activation code on a TV to link it to an account.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card rounded-2xl p-5">
+        <h3 class="text-sm font-semibold text-white mb-4">Cross-platform resume points</h3>
+        <div class="space-y-3">
+          <template x-for="r in resumePoints" :key="r.id">
+            <div class="flex items-center gap-3">
+              <i :class="deviceIcon(r.platform)" class="text-lg text-ink-400 shrink-0"></i>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-white truncate" x-text="r.title"></p>
+                <div class="mt-1.5 h-1 rounded-full bg-ink-800 overflow-hidden"><div class="h-full bg-vod-500" :style="'width:'+r.pct+'%'"></div></div>
+              </div>
+              <span class="text-[11px] text-ink-500 shrink-0" x-text="r.stamp"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ANALYTICS ============ -->
+    <section x-show="view==='analytics'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6 mb-6">
+        <div class="xl:col-span-2 card rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Revenue by platform</h3>
+              <p class="text-[11px] text-ink-500 mt-0.5">GAM plus VideoElephant, net of rev share, last 8 weeks</p>
+            </div>
+            <button @click="exportData('Revenue report')" class="tap px-3 rounded-lg border border-ink-700 text-xs text-ink-300 hover:text-white transition flex items-center gap-1.5"><i class="ph ph-file-csv"></i> <span class="hidden sm:inline">CSV</span></button>
+          </div>
+          <div class="h-72"><canvas id="revenueChart"></canvas></div>
+        </div>
+        <div class="card rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-white mb-4">Top episodes this week</h3>
+          <div class="space-y-3.5">
+            <template x-for="(t,i) in topEpisodes" :key="t.title">
+              <div class="flex items-center gap-3">
+                <span class="w-6 text-sm font-bold text-ink-600" x-text="i+1"></span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs text-white truncate" x-text="t.title"></p>
+                  <p class="text-[11px] text-ink-500 truncate" x-text="t.show"></p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-xs text-white" x-text="t.views"></p>
+                  <p class="text-[10px]" :class="t.up?'text-vod-500':'text-live-500'" x-text="t.delta"></p>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
+        <div class="card rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-white mb-1">Playback quality</h3>
+          <p class="text-[11px] text-ink-500 mb-5">Rolling 7-day averages from the native players</p>
+          <div class="grid grid-cols-2 gap-4">
+            <template x-for="q in qualityMetrics" :key="q.label">
+              <div class="card rounded-xl p-4" style="background:#0A0C12">
+                <p class="text-[11px] text-ink-400" x-text="q.label"></p>
+                <p class="text-xl font-bold text-white mt-1" x-text="q.value"></p>
+                <p class="text-[10px] mt-1" :style="'color:'+q.color" x-text="q.note"></p>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="card rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-white mb-1">Crash-free sessions</h3>
+          <p class="text-[11px] text-ink-500 mb-5">Crashlytics, last 7 days across native builds</p>
+          <div class="space-y-3.5">
+            <template x-for="c in crashFree" :key="c.name">
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span class="text-ink-300" x-text="c.name"></span>
+                  <span class="text-white font-medium" x-text="c.pct+'%'"></span>
+                </div>
+                <div class="h-1.5 rounded-full bg-ink-800 overflow-hidden">
+                  <div class="h-full rounded-full" :style="'width:'+c.pct+'%;background:'+(c.pct>99.5?'#2DD4BF':c.pct>99?'#FFB020':'#FF3D71')"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ APP RELEASES ============ -->
+    <section x-show="view==='apps'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6">
+        <template x-for="r in releases" :key="r.platform">
+          <div class="card card-hover rounded-2xl p-5">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-ink-850 flex items-center justify-center"><i :class="r.icon" class="text-xl text-brand-500"></i></div>
+                <div>
+                  <p class="text-sm font-semibold text-white" x-text="r.platform"></p>
+                  <p class="text-[11px] text-ink-500" x-text="r.store"></p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-medium" :class="releaseTone(r.status)" x-text="r.status"></span>
+            </div>
+            <div class="mt-4 pt-4 border-t border-ink-800 space-y-2">
+              <div class="flex items-center justify-between text-[11px]"><span class="text-ink-500">Build</span><span class="text-ink-200 font-mono" x-text="r.build"></span></div>
+              <div class="flex items-center justify-between text-[11px]"><span class="text-ink-500">Language</span><span class="text-ink-200" x-text="r.lang"></span></div>
+              <div class="flex items-center justify-between text-[11px]"><span class="text-ink-500">Testers</span><span class="text-ink-200" x-text="r.testers"></span></div>
+              <div class="flex items-center justify-between text-[11px]"><span class="text-ink-500">Submitted</span><span class="text-ink-200" x-text="r.submitted"></span></div>
+            </div>
+            <div class="mt-4 flex gap-2">
+              <button @click="toast(r.platform+' build notes opened','info')" class="tap flex-1 rounded-lg bg-ink-800 hover:bg-ink-700 text-xs text-white transition">Release notes</button>
+              <button @click="toast('Pushed '+r.build+' to '+r.store,'success')" class="tap flex-1 rounded-lg bg-brand-500 hover:bg-brand-400 text-xs font-semibold text-ink-950 transition">Promote</button>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <div class="card rounded-2xl mt-6 p-5">
+        <h3 class="text-sm font-semibold text-white mb-4">Beta feedback queue</h3>
+        <div class="divide-y divide-ink-800">
+          <template x-for="b in betaFeedback" :key="b.id">
+            <div class="py-3 flex items-start gap-3">
+              <span class="px-2 py-0.5 rounded text-[10px] font-medium shrink-0 mt-0.5" :class="b.severity==='Blocker'?'bg-live-500/15 text-live-500':b.severity==='Major'?'bg-brand-500/15 text-brand-400':'bg-ink-800 text-ink-400'" x-text="b.severity"></span>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-white leading-snug" x-text="b.text"></p>
+                <p class="text-[11px] text-ink-500 mt-0.5" x-text="b.platform + ' · ' + b.reporter + ' · ' + b.time"></p>
+              </div>
+              <span class="text-[11px] text-ink-500 shrink-0 hidden sm:block" x-text="b.status"></span>
+            </div>
+          </template>
+        </div>
+        <div x-show="betaFeedback.length===0" x-cloak class="py-12 text-center">
+          <i class="ph ph-bug-beetle text-4xl text-ink-600"></i>
+          <p class="mt-3 text-sm text-white font-medium">Beta queue is clear</p>
+          <p class="text-xs text-ink-500 mt-1">Nothing blocking store submission right now.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section x-show="view==='settings'" x-cloak class="view-slide p-4 lg:p-8 pb-28 lg:pb-10 flex-1">
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:gap-6">
+        <div class="lg:col-span-1">
+          <div class="card rounded-2xl p-2 flex lg:flex-col overflow-x-auto row-scroll gap-1">
+            <template x-for="t in settingsTabs" :key="t.id">
+              <button @click="settingsTab=t.id" class="tap shrink-0 px-4 rounded-xl text-sm whitespace-nowrap flex items-center gap-2.5 transition"
+                      :class="settingsTab===t.id?'bg-brand-500/12 text-brand-400 font-medium':'text-ink-300 hover:bg-ink-800'">
+                <i :class="t.icon" class="text-lg"></i> <span x-text="t.label"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="lg:col-span-3">
+          <!-- integrations -->
+          <div x-show="settingsTab==='integrations'" class="card rounded-2xl p-5 lg:p-6">
+            <h3 class="text-sm font-semibold text-white">Connected services</h3>
+            <p class="text-[11px] text-ink-500 mt-1 mb-5">All keys live in your own accounts. Podvision talks to these directly, nothing routes through a middleman server.</p>
+            <div class="space-y-3">
+              <template x-for="i in integrations" :key="i.name">
+                <div class="card rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3" style="background:#0A0C12">
+                  <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" :style="'background:'+i.tint"><i :class="i.icon" class="text-xl" :style="'color:'+i.color"></i></div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm text-white" x-text="i.name"></p>
+                    <p class="text-[11px] text-ink-500" x-text="i.detail"></p>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0">
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-medium" :class="i.connected?'bg-vod-500/15 text-vod-500':'bg-ink-800 text-ink-400'" x-text="i.connected?'Connected':'Not connected'"></span>
+                    <button @click="toast(i.name+' credentials opened','info')" class="tap px-3 rounded-lg border border-ink-700 text-xs text-ink-200 hover:border-ink-600 transition">Manage</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- playback -->
+          <div x-show="settingsTab==='playback'" x-cloak class="card rounded-2xl p-5 lg:p-6">
+            <h3 class="text-sm font-semibold text-white">Playback &amp; captions</h3>
+            <p class="text-[11px] text-ink-500 mt-1 mb-5">Applies to the web player and every native build on the next config fetch.</p>
+            <div class="space-y-4">
+              <template x-for="p in playbackSettings" :key="p.label">
+                <div class="flex items-center justify-between gap-4 py-3 border-b border-ink-800">
+                  <div class="min-w-0">
+                    <p class="text-sm text-white" x-text="p.label"></p>
+                    <p class="text-[11px] text-ink-500" x-text="p.detail"></p>
+                  </div>
+                  <div class="toggle shrink-0" :class="p.on?'on':''" @click="p.on=!p.on;toast(p.label+(p.on?' enabled':' disabled'),'success')"><span></span></div>
+                </div>
+              </template>
+            </div>
+            <div class="mt-6">
+              <p class="text-sm text-white mb-3">Subtitle languages shipped</p>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="l in subtitleLangs" :key="l.code">
+                  <button @click="l.on=!l.on" class="tap px-3 rounded-full text-xs border transition"
+                          :class="l.on?'bg-brand-500/12 border-brand-500 text-brand-400':'border-ink-700 text-ink-400'">
+                    <span x-text="l.name"></span> <span class="text-[10px] opacity-60" x-text="l.fmt"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- team -->
+          <div x-show="settingsTab==='team'" x-cloak class="card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-ink-800 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">Network team</h3>
+              <button @click="openModal('invite')" class="tap px-3 rounded-lg bg-brand-500 text-xs font-semibold text-ink-950 flex items-center gap-1.5"><i class="ph ph-plus"></i> Invite</button>
+            </div>
+            <div class="divide-y divide-ink-800">
+              <template x-for="m in team" :key="m.id">
+                <div class="px-5 py-3.5 flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold" :style="'background:'+m.tint+';color:'+m.color" x-text="m.initials"></div>
+                  <div class="min-w-0 flex-1"><p class="text-sm text-white truncate" x-text="m.name"></p><p class="text-[11px] text-ink-500 truncate" x-text="m.email"></p></div>
+                  <span class="px-2.5 py-1 rounded-full text-[11px] bg-ink-800 text-ink-300 shrink-0" x-text="m.role"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- branding -->
+          <div x-show="settingsTab==='branding'" x-cloak class="card rounded-2xl p-5 lg:p-6">
+            <h3 class="text-sm font-semibold text-white">Network branding</h3>
+            <p class="text-[11px] text-ink-500 mt-1 mb-5">Feeds the splash screens, store artwork and 10-foot theme on every app.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-ink-300">Network name</label>
+                <input type="text" value="Podvision TV" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+              </div>
+              <div>
+                <label class="text-xs text-ink-300">Primary domain</label>
+                <input type="text" value="podvision.tv" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-xs text-ink-300">Tagline shown under the logo</label>
+                <input type="text" value="Podcast variety, on every screen" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-xs text-ink-300 block mb-2">Accent colour</label>
+                <div class="flex flex-wrap gap-2">
+                  <template x-for="c in brandColors" :key="c">
+                    <button @click="pickedColor=c" class="tap w-11 rounded-xl border-2 transition" :style="'background:'+c" :class="pickedColor===c?'border-white':'border-transparent'"></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+            <div class="mt-6 flex gap-2">
+              <button @click="toast('Branding saved and queued for the next app config fetch','success')" class="tap px-5 rounded-xl bg-brand-500 hover:bg-brand-400 text-ink-950 text-sm font-semibold transition">Save changes</button>
+              <button class="tap px-5 rounded-xl border border-ink-700 text-ink-200 text-sm">Cancel</button>
+            </div>
+          </div>
+
+          <!-- security -->
+          <div x-show="settingsTab==='security'" x-cloak class="card rounded-2xl p-5 lg:p-6">
+            <h3 class="text-sm font-semibold text-white">Access &amp; security</h3>
+            <p class="text-[11px] text-ink-500 mt-1 mb-5">Sign-in methods offered on web, mobile and the TV pairing handshake.</p>
+            <div class="space-y-4">
+              <template x-for="s in securitySettings" :key="s.label">
+                <div class="flex items-center justify-between gap-4 py-3 border-b border-ink-800">
+                  <div class="min-w-0">
+                    <p class="text-sm text-white" x-text="s.label"></p>
+                    <p class="text-[11px] text-ink-500" x-text="s.detail"></p>
+                  </div>
+                  <div class="toggle shrink-0" :class="s.on?'on':''" @click="s.on=!s.on;toast(s.label+(s.on?' enabled':' disabled'),'success')"><span></span></div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="mt-auto border-t border-ink-800 px-4 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <p class="text-[11px] text-ink-500">Podvision TV · Network Operations Portal · build 2.4.0</p>
+      <p class="text-[11px] text-ink-500">Guide data refreshed <span x-text="lastSync"></span></p>
+    </footer>
+  </main>
+
+  <!-- Mobile bottom nav + FAB -->
+  <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-ink-900/95 backdrop-blur border-t border-ink-800 safe-bottom">
+    <div class="flex items-center justify-around px-2 py-1.5">
+      <template x-for="b in bottomNav" :key="b.id">
+        <button @click="go(b.id)" class="tap flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg transition"
+                :class="view===b.id?'text-brand-500':'text-ink-400'">
+          <i :class="b.icon" class="text-xl"></i>
+          <span class="text-[10px]" x-text="b.label"></span>
+        </button>
+      </template>
+    </div>
+  </div>
+  <button @click="openModal('quick')" class="lg:hidden fixed right-5 z-40 w-14 h-14 rounded-full bg-brand-500 shadow-glow flex items-center justify-center active:scale-95 transition"
+          style="bottom:calc(76px + var(--sab))">
+    <i class="ph ph-plus text-2xl text-ink-950"></i>
+  </button>
+</div>
+
+<!-- ============ MODALS ============ -->
+<!-- Episode detail -->
+<div x-show="modal==='episode'" x-cloak class="fixed inset-0 z-[60] flex items-end lg:items-center justify-center">
+  <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" @click="modal=null"></div>
+  <div class="relative w-full lg:max-w-2xl bg-ink-900 border border-ink-800 rounded-t-2xl lg:rounded-2xl max-h-[92vh] overflow-y-auto animate-slide-up">
+    <div class="h-36 relative" :style="'background:linear-gradient(135deg,'+(selected.c1||'#FFB020')+','+(selected.c2||'#E11D55')+')'">
+      <button @click="modal=null" class="tap absolute top-3 right-3 rounded-lg bg-black/40 flex items-center justify-center text-white"><i class="ph ph-x"></i></button>
+      <div class="absolute bottom-4 left-5">
+        <p class="text-xs text-white/80" x-text="selected.show"></p>
+        <p class="text-lg font-bold text-white" x-text="selected.title"></p>
+      </div>
+    </div>
+    <div class="p-5">
+      <div class="flex flex-wrap gap-2 mb-4">
+        <span class="px-2 py-1 rounded bg-ink-800 text-[11px] text-ink-300" x-text="selected.rating"></span>
+        <span class="px-2 py-1 rounded bg-ink-800 text-[11px] text-ink-300" x-text="selected.duration"></span>
+        <span class="px-2 py-1 rounded bg-vod-500/15 text-[11px] text-vod-500" x-text="selected.cc?('CC '+selected.langs):'No captions'"></span>
+        <span x-show="selected.premium" class="px-2 py-1 rounded bg-pro-600/20 text-[11px] text-pro-500">Premium only</span>
+      </div>
+      <p class="text-sm text-ink-300 leading-relaxed" x-text="selected.desc"></p>
+      <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <template x-for="m in episodeMetrics(selected)" :key="m.label">
+          <div class="card rounded-xl p-3" style="background:#0A0C12">
+            <p class="text-[10px] text-ink-500" x-text="m.label"></p>
+            <p class="text-sm font-semibold text-white mt-0.5" x-text="m.value"></p>
+          </div>
+        </template>
+      </div>
+      <div class="mt-5 card rounded-xl p-4" style="background:#0A0C12">
+        <p class="text-[11px] text-ink-500 mb-1">Bunny.net source</p>
+        <p class="text-xs font-mono text-ink-300 break-all" x-text="selected.source || 'bunny://vod/pv-0000'"></p>
+      </div>
+      <div class="mt-5 flex flex-col sm:flex-row gap-2">
+        <button @click="toast('Signed 4-hour playback token generated','success');modal=null" class="tap flex-1 rounded-xl bg-brand-500 hover:bg-brand-400 text-ink-950 text-sm font-semibold transition">Generate playback token</button>
+        <button @click="modal=null" class="tap px-5 rounded-xl border border-ink-700 text-ink-200 text-sm">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add feed -->
+<div x-show="modal==='feed'" x-cloak class="fixed inset-0 z-[60] flex items-end lg:items-center justify-center">
+  <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" @click="modal=null"></div>
+  <div class="relative w-full lg:max-w-xl bg-ink-900 border border-ink-800 rounded-t-2xl lg:rounded-2xl max-h-[92vh] overflow-y-auto animate-slide-up">
+    <div class="px-5 py-4 border-b border-ink-800 flex items-center justify-between">
+      <div>
+        <p class="text-sm font-semibold text-white">Map a syndication feed</p>
+        <p class="text-[11px] text-ink-500">Three fields and a mapping. No developer needed.</p>
+      </div>
+      <button @click="modal=null" class="tap flex items-center justify-center text-ink-400"><i class="ph ph-x text-xl"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div>
+        <label class="text-xs text-ink-300">Feed name</label>
+        <input type="text" x-model="newFeed.name" placeholder="e.g. Crime Vault Weekly" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+      </div>
+      <div>
+        <label class="text-xs text-ink-300">Source URL</label>
+        <input type="text" x-model="newFeed.url" placeholder="https://partner.example.com/feed.xml" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="text-xs text-ink-300">Format</label>
+          <select x-model="newFeed.type" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+            <option>MRSS</option><option>XML</option><option>JSON</option><option>VAST</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-ink-300">Publish to</label>
+          <select x-model="newFeed.mapped" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+            <option>VOD library</option><option>Live guide channel</option><option>Ad pods</option>
+          </select>
+        </div>
+      </div>
+      <div class="card rounded-xl p-4" style="background:#0A0C12">
+        <p class="text-xs text-white mb-3">Field mapping</p>
+        <div class="space-y-2">
+          <template x-for="m in fieldMap" :key="m.pv">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-ink-400 w-28 shrink-0" x-text="m.pv"></span>
+              <i class="ph ph-arrow-left text-ink-600 text-xs"></i>
+              <input type="text" :value="m.src" class="fld flex-1 rounded-lg px-2.5 py-2 text-[11px] font-mono">
+            </div>
+          </template>
+        </div>
+      </div>
+      <p x-show="feedError" x-cloak class="text-xs text-live-500" x-text="feedError"></p>
+      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+        <button @click="saveFeed()" class="tap flex-1 rounded-xl bg-brand-500 hover:bg-brand-400 text-ink-950 text-sm font-semibold transition">Save and ingest now</button>
+        <button @click="modal=null" class="tap px-5 rounded-xl border border-ink-700 text-ink-200 text-sm">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Generic simple modals -->
+<template x-for="s in simpleModals" :key="s.id">
+  <div x-show="modal===s.id" x-cloak class="fixed inset-0 z-[60] flex items-end lg:items-center justify-center">
+    <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" @click="modal=null"></div>
+    <div class="relative w-full lg:max-w-md bg-ink-900 border border-ink-800 rounded-t-2xl lg:rounded-2xl animate-slide-up p-5">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-xl bg-brand-500/12 flex items-center justify-center shrink-0"><i :class="s.icon" class="text-xl text-brand-500"></i></div>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold text-white" x-text="s.title"></p>
+          <p class="text-[11px] text-ink-500 mt-0.5" x-text="s.subtitle"></p>
+        </div>
+        <button @click="modal=null" class="tap flex items-center justify-center text-ink-400"><i class="ph ph-x"></i></button>
+      </div>
+      <div class="mt-5 space-y-3">
+        <template x-for="f in s.fields" :key="f">
+          <div>
+            <label class="text-xs text-ink-300" x-text="f"></label>
+            <input type="text" :placeholder="f" class="fld w-full rounded-xl px-3 py-3 text-sm mt-1.5">
+          </div>
+        </template>
+      </div>
+      <div class="mt-5 flex gap-2">
+        <button @click="toast(s.done,'success');modal=null" class="tap flex-1 rounded-xl bg-brand-500 hover:bg-brand-400 text-ink-950 text-sm font-semibold transition" x-text="s.cta"></button>
+        <button @click="modal=null" class="tap px-5 rounded-xl border border-ink-700 text-ink-200 text-sm">Cancel</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Quick action sheet (FAB) -->
+<div x-show="modal==='quick'" x-cloak class="fixed inset-0 z-[60] flex items-end justify-center lg:hidden">
+  <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" @click="modal=null"></div>
+  <div class="relative w-full bg-ink-900 border-t border-ink-800 rounded-t-2xl animate-slide-up p-5 safe-bottom">
+    <div class="w-10 h-1 rounded-full bg-ink-700 mx-auto mb-5"></div>
+    <p class="text-sm font-semibold text-white mb-4">Quick actions</p>
+    <div class="grid grid-cols-2 gap-3">
+      <template x-for="q in quickActions" :key="q.label">
+        <button @click="q.view ? (go(q.view), modal = null) : openModal(q.modal)"
+                class="tap card rounded-xl p-4 text-left card-hover">
+          <i :class="q.icon" class="text-xl text-brand-500"></i>
+          <p class="text-xs text-white mt-2" x-text="q.label"></p>
+        </button>
+      </template>
+    </div>
+  </div>
+</div>
+
+<!-- Logout confirm -->
+<div x-show="modal==='logout'" x-cloak class="fixed inset-0 z-[70] flex items-end lg:items-center justify-center">
+  <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" @click="modal=null"></div>
+  <div class="relative w-full lg:max-w-sm bg-ink-900 border border-ink-800 rounded-t-2xl lg:rounded-2xl animate-slide-up p-6 text-center">
+    <div class="w-14 h-14 rounded-2xl bg-live-500/12 flex items-center justify-center mx-auto"><i class="ph ph-sign-out text-2xl text-live-500"></i></div>
+    <p class="mt-4 text-base font-semibold text-white">Sign out of Podvision?</p>
+    <p class="mt-1.5 text-xs text-ink-400">Any unsaved feed mappings stay as drafts. Paired TVs stay signed in.</p>
+    <div class="mt-6 flex gap-2">
+      <button @click="modal=null" class="tap flex-1 rounded-xl border border-ink-700 text-ink-200 text-sm">Stay signed in</button>
+      <button @click="doLogout()" class="tap flex-1 rounded-xl bg-live-500 hover:bg-live-600 text-white text-sm font-semibold transition">Sign out</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div x-show="toastData.show" x-cloak
+     x-transition:enter="transition ease-out duration-250" x-transition:enter-start="opacity-0 translate-y-3"
+     x-transition:leave="transition ease-in duration-200" x-transition:leave-end="opacity-0 translate-y-3"
+     class="fixed z-[80] left-4 right-4 lg:left-auto lg:right-8 lg:w-96" style="bottom:calc(88px + var(--sab))">
+  <div class="card rounded-xl px-4 py-3.5 shadow-medium flex items-start gap-3" style="background:#12151D">
+    <i :class="toastData.type==='success'?'ph-fill ph-check-circle':toastData.type==='error'?'ph-fill ph-warning-circle':'ph-fill ph-info'"
+       class="text-xl shrink-0" :style="'color:'+(toastData.type==='success'?'#2DD4BF':toastData.type==='error'?'#FF3D71':'#FFB020')"></i>
+    <p class="text-xs text-ink-100 leading-snug flex-1" x-text="toastData.message"></p>
+    <button @click="toastData.show=false" class="text-ink-500 hover:text-white shrink-0"><i class="ph ph-x"></i></button>
+  </div>
+</div>
+
+<script>
+function podvision() {
+  const g = (c1, c2) => ({ c1, c2 });
+  return {
+    /* ---------- shell state ---------- */
+    screen: 'splash',
+    splashProgress: 0,
+    splashMsg: 'Connecting to Maestro.io…',
+    sidebarOpen: false,
+    view: 'dashboard',
+    loading: true,
+    refreshing: false,
+    notifOpen: false,
+    profileOpen: false,
+    modal: null,
+    selected: {},
+    globalSearch: '',
+    ptrStartY: 0,
+    ptrOffset: 0,
+    lastSync: '8:14 PM ET',
+    liveViewers: 12480,
+    chartRange: '24h',
+    charts: {},
+    toastData: { show: false, message: '', type: 'success' },
+
+    /* ---------- auth ---------- */
+    loginEmail: 'demo@example.com',
+    loginPassword: 'demo123',
+    showPw: false,
+    rememberMe: true,
+    signingIn: false,
+    errors: { email: '', password: '' },
+    activeRole: 'admin',
+    roles: [
+      { id: 'admin', label: 'Network Admin', icon: 'ph ph-shield-star' },
+      { id: 'content', label: 'Content Manager', icon: 'ph ph-film-reel' },
+      { id: 'partner', label: 'Syndication Partner', icon: 'ph ph-handshake' }
+    ],
+    loginPlatforms: [
+      { name: 'Roku', stack: 'BrightScript / SceneGraph', icon: 'ph ph-television' },
+      { name: 'Apple TV', stack: 'Swift / SwiftUI', icon: 'ph ph-apple-logo' },
+      { name: 'Fire TV', stack: 'Fire OS / Android', icon: 'ph ph-monitor-play' },
+      { name: 'Google TV', stack: 'Leanback SDK', icon: 'ph ph-google-logo' }
+    ],
+    socialLogins: [
+      { name: 'Google', icon: 'ph ph-google-logo' },
+      { name: 'Apple', icon: 'ph ph-apple-logo' },
+      { name: 'Facebook', icon: 'ph ph-facebook-logo' }
+    ],
+
+    /* ---------- navigation ---------- */
+    navGroups: [
+      { title: 'Network', items: [
+        { id: 'dashboard', label: 'Dashboard', icon: 'ph ph-squares-four', roles: ['admin','content','partner'] },
+        { id: 'epg', label: 'Live Guide', icon: 'ph ph-television-simple', badge: 'LIVE', badgeTone: 'live', roles: ['admin','content','partner'] }
+      ]},
+      { title: 'Content', items: [
+        { id: 'library', label: 'VOD Library', icon: 'ph ph-film-slate', badge: '412', roles: ['admin','content'] },
+        { id: 'podcasters', label: 'Podcasters', icon: 'ph ph-microphone-stage', roles: ['admin','content'] },
+        { id: 'syndication', label: 'Syndication', icon: 'ph ph-rss', badge: '9', roles: ['admin','content','partner'] }
+      ]},
+      { title: 'Monetisation', items: [
+        { id: 'ads', label: 'Ad Server', icon: 'ph ph-megaphone-simple', roles: ['admin','partner'] },
+        { id: 'analytics', label: 'Analytics', icon: 'ph ph-chart-line-up', roles: ['admin','content','partner'] }
+      ]},
+      { title: 'Audience', items: [
+        { id: 'viewers', label: 'Viewers', icon: 'ph ph-users-three', roles: ['admin'] },
+        { id: 'devices', label: 'Device Pairing', icon: 'ph ph-device-tablet-speaker', roles: ['admin'] }
+      ]},
+      { title: 'Operations', items: [
+        { id: 'apps', label: 'App Releases', icon: 'ph ph-rocket-launch', roles: ['admin','content'] },
+        { id: 'settings', label: 'Settings', icon: 'ph ph-gear-six', roles: ['admin','content','partner'] }
+      ]}
+    ],
+    bottomNav: [
+      { id: 'dashboard', label: 'Home', icon: 'ph ph-squares-four' },
+      { id: 'epg', label: 'Guide', icon: 'ph ph-television-simple' },
+      { id: 'library', label: 'Library', icon: 'ph ph-film-slate' },
+      { id: 'analytics', label: 'Stats', icon: 'ph ph-chart-line-up' }
+    ],
+    quickActions: [
+      { label: 'Add syndication feed', icon: 'ph ph-rss', modal: 'feed' },
+      { label: 'Add podcaster', icon: 'ph ph-microphone-stage', modal: 'podcaster' },
+      { label: 'Open live guide', icon: 'ph ph-television-simple', view: 'epg' },
+      { label: 'New VAST tag', icon: 'ph ph-megaphone-simple', modal: 'tag' }
+    ],
+
+    /* ---------- dashboard ---------- */
+    originHealth: [62,71,58,80,74,66,88,79,64,72,90,68,76,84,70,61],
+    kpis: [
+      { label: 'Watch hours, 7 days', value: '184.2K', delta: '+12.4%', up: true, sub: 'vs last week', icon: 'ph ph-play-circle', color: '#FFB020', tint: 'rgba(255,176,32,.12)' },
+      { label: 'Live concurrents now', value: '12,480', delta: '+8.1%', up: true, sub: 'Sunday primetime', icon: 'ph ph-broadcast', color: '#FF3D71', tint: 'rgba(255,61,113,.12)' },
+      { label: 'Ad impressions today', value: '2.31M', delta: '+5.6%', up: true, sub: '91.4% fill', icon: 'ph ph-megaphone-simple', color: '#2DD4BF', tint: 'rgba(45,212,191,.12)' },
+      { label: 'Premium subscribers', value: '38,914', delta: '-1.2%', up: false, sub: 'churn up slightly', icon: 'ph ph-crown-simple', color: '#A78BFA', tint: 'rgba(167,139,250,.12)' }
+    ],
+    platformShare: [
+      { name: 'Roku', value: 31, color: '#FFB020' },
+      { name: 'Apple TV', value: 18, color: '#2DD4BF' },
+      { name: 'Fire TV', value: 15, color: '#A78BFA' },
+      { name: 'Google TV', value: 11, color: '#FF3D71' },
+      { name: 'Mobile', value: 16, color: '#60A5FA' },
+      { name: 'Web', value: 9, color: '#6B7488' }
+    ],
+    platforms: [
+      { name: 'Roku', stack: 'BrightScript / SceneGraph, RAF SDK', version: 'v2.4.0', sessions: '48.2K', status: 'Live', icon: 'ph ph-television' },
+      { name: 'Apple TV (tvOS)', stack: 'Swift / SwiftUI, AVPlayer', version: 'v2.3.1', sessions: '26.7K', status: 'Live', icon: 'ph ph-apple-logo' },
+      { name: 'Fire TV', stack: 'Fire OS, ExoPlayer', version: 'v2.3.1', sessions: '22.9K', status: 'Live', icon: 'ph ph-monitor-play' },
+      { name: 'Google TV / Android TV', stack: 'Leanback SDK, Media3', version: 'v2.4.0-rc2', sessions: '17.3K', status: 'In review', icon: 'ph ph-google-logo' },
+      { name: 'iOS', stack: 'Swift, AVPlayer, PiP', version: 'v2.4.0', sessions: '31.5K', status: 'Live', icon: 'ph ph-device-mobile' },
+      { name: 'Android', stack: 'Kotlin, Media3, PiP', version: 'v2.4.0', sessions: '29.8K', status: 'Live', icon: 'ph ph-device-mobile-speaker' },
+      { name: 'Web (podvision.tv)', stack: 'Responsive portal, hls.js', version: 'v2.5.2', sessions: '19.4K', status: 'Live', icon: 'ph ph-globe-hemisphere-west' }
+    ],
+    notifications: [
+      { id: 1, title: 'VideoElephant feed returned 3 items without captions', time: '6 minutes ago', icon: 'ph ph-warning', color: '#FFB020', read: false },
+      { id: 2, title: 'Google TV build v2.4.0-rc2 submitted for review', time: '38 minutes ago', icon: 'ph ph-rocket-launch', color: '#2DD4BF', read: false },
+      { id: 3, title: 'House ad fallback fired 214 times on Roku in the last hour', time: '1 hour ago', icon: 'ph ph-megaphone-simple', color: '#FF3D71', read: false },
+      { id: 4, title: 'Maestro.io guide sync completed, 68 blocks updated', time: '2 hours ago', icon: 'ph ph-check-circle', color: '#2DD4BF', read: true },
+      { id: 5, title: 'Bunny.net purged the edge cache for Comedy Vault', time: '4 hours ago', icon: 'ph ph-cloud-check', color: '#A78BFA', read: true }
+    ],
+
+    /* ---------- live guide ---------- */
+    guideFilters: ['All channels','Comedy','True Crime','Talk','Sports','Music','Faith'],
+    guideFilter: 'All channels',
+    guideOffset: 0,
+    activeProgram: {
+      title: 'The Late Pod Show with Marcus Vane',
+      channel: 'Podvision Main',
+      slot: '8:00 PM – 9:00 PM ET',
+      rating: 'TV-14',
+      viewers: '4,182',
+      desc: 'Live studio episode with a surprise guest, taped in front of an audience in Atlanta.'
+    },
+    guideHealth: [
+      { label: 'Guide blocks scheduled, next 24h', value: '312 / 312', pct: 100, color: '#2DD4BF' },
+      { label: 'Channels with artwork', value: '11 / 12', pct: 92, color: '#FFB020' },
+      { label: 'Ratings metadata complete', value: '98%', pct: 98, color: '#2DD4BF' },
+      { label: 'Caption sidecars attached', value: '87%', pct: 87, color: '#FFB020' }
+    ],
+    guideSyncLog: [
+      { icon: 'ph ph-arrows-clockwise', color: '#2DD4BF', text: 'Maestro.io schedule pulled, 68 blocks updated', time: '8:14 PM' },
+      { icon: 'ph ph-warning-circle', color: '#FFB020', text: 'Sports Pod 24/7 missing artwork for 2 blocks', time: '7:52 PM' },
+      { icon: 'ph ph-broadcast', color: '#FF3D71', text: 'Comedy Vault switched to the primetime loop', time: '7:00 PM' }
+    ],
+
+    /* ---------- library ---------- */
+    categories: ['All','Comedy','True Crime','Interviews','Sports','Music','Faith','Business'],
+    activeCategory: 'All',
+    episodeSearch: '',
+    episodeStatus: 'All statuses',
+    episodeRating: 'All ratings',
+    page: 1,
+    perPage: 6,
+
+    /* ---------- podcasters ---------- */
+    podcasterSearch: '',
+
+    /* ---------- syndication ---------- */
+    syndicationStats: [
+      { label: 'Active feeds', value: '9', note: '3 partners, 6 in-house', color: '#98A1B4' },
+      { label: 'Items ingested, 24h', value: '1,284', note: '+142 vs yesterday', color: '#2DD4BF' },
+      { label: 'Skipped items', value: '17', note: 'missing duration or rating', color: '#FFB020' },
+      { label: 'Avg ingest time', value: '48s', note: 'per 500 item feed', color: '#98A1B4' }
+    ],
+    feedError: '',
+    newFeed: { name: '', url: '', type: 'MRSS', mapped: 'VOD library' },
+    fieldMap: [
+      { pv: 'Title', src: 'item > title' },
+      { pv: 'Description', src: 'item > description' },
+      { pv: 'Video URL', src: 'media:content@url' },
+      { pv: 'Duration', src: 'media:content@duration' },
+      { pv: 'Rating', src: 'media:rating' },
+      { pv: 'Captions', src: 'media:subTitle@href' }
+    ],
+    ingestLog: [
+      { id: 1, icon: 'ph ph-check-circle', color: '#2DD4BF', tint: 'rgba(45,212,191,.12)', text: 'VideoElephant Documentaries ingested 84 new items', time: '8:02 PM · 84 added, 0 skipped' },
+      { id: 2, icon: 'ph ph-warning', color: '#FFB020', tint: 'rgba(255,176,32,.12)', text: 'Crime Vault Weekly skipped 3 items with no TV rating', time: '7:31 PM · mapped to VOD library' },
+      { id: 3, icon: 'ph ph-plus-circle', color: '#A78BFA', tint: 'rgba(167,139,250,.12)', text: 'Nashville Sessions JSON feed mapped by Dana Mercer', time: '5:48 PM · publishes to Music row' },
+      { id: 4, icon: 'ph ph-arrows-clockwise', color: '#2DD4BF', tint: 'rgba(45,212,191,.12)', text: 'Podvision Studio MRSS re-ingested on schedule', time: '4:00 PM · 212 items refreshed' }
+    ],
+
+    /* ---------- ads ---------- */
+    adStats: [
+      { label: 'Impressions today', value: '2.31M', note: 'GAM 1.84M · VideoElephant 470K', icon: 'ph ph-eye', color: '#FFB020' },
+      { label: 'Fill rate', value: '91.4%', note: 'house ads covered the rest', icon: 'ph ph-percent', color: '#2DD4BF' },
+      { label: 'Net revenue, 7 days', value: '$41,860', note: 'CPM $8.12 blended', icon: 'ph ph-currency-dollar', color: '#A78BFA' },
+      { label: 'Avg ad load time', value: '1.4s', note: 'timeout set to 3s', icon: 'ph ph-timer', color: '#FF3D71' }
+    ],
+    vastTimeout: 3,
+    adRules: [
+      { label: 'Asynchronous ad fetching', detail: 'Guide and rows stay scrollable while the pod loads', on: true },
+      { label: 'House ad failover', detail: 'Plays the Podvision promo when VAST times out', on: true },
+      { label: 'Ad-blocker failover', detail: 'Falls back to server-side pod insertion', on: true },
+      { label: 'Skip pre-roll for Premium', detail: 'Entitlement flag checked before the request', on: true },
+      { label: 'Lower-third banners on live', detail: 'Overlay slots during linear blocks only', on: false }
+    ],
+    adTags: [
+      { id: 1, name: 'GAM Primetime Pre-roll', source: 'Google Ad Manager', placement: 'Pre-roll, all platforms', impressions: '842K', fill: 94, revenue: '$18,420', status: 'Active' },
+      { id: 2, name: 'GAM Mid-roll Pod A', source: 'Google Ad Manager', placement: 'Mid-roll, VOD only', impressions: '613K', fill: 89, revenue: '$12,105', status: 'Active' },
+      { id: 3, name: 'VideoElephant Linear', source: 'VideoElephant', placement: 'Live guide breaks', impressions: '470K', fill: 78, revenue: '$7,940', status: 'Active' },
+      { id: 4, name: 'Roku RAF Passback', source: 'Roku Ad Framework', placement: 'Roku fallback', impressions: '221K', fill: 67, revenue: '$2,180', status: 'Active' },
+      { id: 5, name: 'House Promo Loop', source: 'Podvision', placement: 'Failover only', impressions: '164K', fill: 100, revenue: '$0', status: 'Active' },
+      { id: 6, name: 'Q4 Sponsor Takeover', source: 'Google Ad Manager', placement: 'Home row banner', impressions: '0', fill: 0, revenue: '$0', status: 'Paused' }
+    ],
+
+    /* ---------- viewers ---------- */
+    viewerStats: [
+      { label: 'Registered viewers', value: '164,208', note: '+2,140 this week', color: '#2DD4BF' },
+      { label: 'Premium', value: '38,914', note: '23.7% of the base', color: '#A78BFA' },
+      { label: 'Avg devices per account', value: '2.6', note: 'TV pairing driving this', color: '#98A1B4' },
+      { label: 'Resume events, 24h', value: '71,402', note: 'cross-platform sync', color: '#FFB020' }
+    ],
+    viewerSearch: '',
+    viewerPlan: 'All plans',
+
+    /* ---------- devices ---------- */
+    pairCode: 'K7QP2M',
+    qrCells: [],
+    pairedDevices: [
+      { id: 1, platform: 'Roku', label: 'Roku Ultra — Living Room', account: 'j.alvarez@gmail.com', location: 'Atlanta, GA', lastSeen: '2 min ago', token: 'dvc_8f21…', },
+      { id: 2, platform: 'Apple TV', label: 'Apple TV 4K — Bedroom', account: 'm.chen@outlook.com', location: 'Seattle, WA', lastSeen: '14 min ago', token: 'dvc_3b90…' },
+      { id: 3, platform: 'Fire TV', label: 'Fire TV Stick — Den', account: 'tasha.brooks@yahoo.com', location: 'Houston, TX', lastSeen: '1 hour ago', token: 'dvc_c412…' },
+      { id: 4, platform: 'Google TV', label: 'Chromecast with Google TV', account: 'd.okafor@gmail.com', location: 'Newark, NJ', lastSeen: '3 hours ago', token: 'dvc_71ad…' },
+      { id: 5, platform: 'Android', label: 'Pixel 8 — Mobile', account: 'sam.reyes@icloud.com', location: 'Phoenix, AZ', lastSeen: '5 hours ago', token: 'dvc_9e33…' }
+    ],
+    resumePoints: [
+      { id: 1, platform: 'Roku', title: 'The Late Pod Show — Ep. 214 "Studio Blackout"', pct: 62, stamp: '38:11 / 61:20' },
+      { id: 2, platform: 'iOS', title: 'Cold Case Carolina — Ep. 47 "The Marsh Road Tape"', pct: 24, stamp: '11:02 / 45:30' },
+      { id: 3, platform: 'Apple TV', title: 'Nashville Sessions — Live from The Basement', pct: 88, stamp: '52:40 / 60:00' },
+      { id: 4, platform: 'Web', title: 'Founders After Dark — Ep. 12 "Raising in a Down Market"', pct: 9, stamp: '4:18 / 48:02' }
+    ],
+
+    /* ---------- analytics ---------- */
+    topEpisodes: [
+      { title: 'Ep. 214 "Studio Blackout"', show: 'The Late Pod Show', views: '84.2K', delta: '+18%', up: true },
+      { title: 'Ep. 47 "The Marsh Road Tape"', show: 'Cold Case Carolina', views: '71.9K', delta: '+11%', up: true },
+      { title: 'Live from The Basement', show: 'Nashville Sessions', views: '58.4K', delta: '+26%', up: true },
+      { title: 'Ep. 88 "Draft Night Chaos"', show: 'Southside Sports Pod', views: '42.7K', delta: '-4%', up: false },
+      { title: 'Ep. 12 "Raising in a Down Market"', show: 'Founders After Dark', views: '31.5K', delta: '+7%', up: true }
+    ],
+    qualityMetrics: [
+      { label: 'Startup time', value: '1.2s', note: 'target under 2s', color: '#2DD4BF' },
+      { label: 'Rebuffer ratio', value: '0.34%', note: 'down from 0.51%', color: '#2DD4BF' },
+      { label: 'D-pad response', value: '188ms', note: 'spec is 250ms', color: '#2DD4BF' },
+      { label: 'Ad-related exits', value: '2.1%', note: 'watch Roku pods', color: '#FFB020' }
+    ],
+    crashFree: [
+      { name: 'Roku', pct: 99.8 }, { name: 'Apple TV', pct: 99.9 }, { name: 'Fire TV', pct: 99.3 },
+      { name: 'Google TV', pct: 98.9 }, { name: 'iOS', pct: 99.7 }, { name: 'Android', pct: 99.4 }
+    ],
+
+    /* ---------- releases ---------- */
+    releases: [
+      { platform: 'Roku', store: 'Roku Channel Store', build: '2.4.0 (418)', lang: 'BrightScript / SceneGraph', testers: '42 private channel', submitted: 'Aug 6', status: 'Live', icon: 'ph ph-television' },
+      { platform: 'Apple TV', store: 'Apple App Store', build: '2.3.1 (219)', lang: 'Swift / SwiftUI', testers: '68 TestFlight', submitted: 'Aug 4', status: 'Live', icon: 'ph ph-apple-logo' },
+      { platform: 'Fire TV', store: 'Amazon Appstore', build: '2.3.1 (207)', lang: 'Fire OS / Kotlin', testers: '31 internal', submitted: 'Aug 4', status: 'Live', icon: 'ph ph-monitor-play' },
+      { platform: 'Google TV', store: 'Google Play', build: '2.4.0-rc2 (233)', lang: 'Leanback SDK / Kotlin', testers: '24 internal', submitted: 'Aug 10', status: 'In review', icon: 'ph ph-google-logo' },
+      { platform: 'iOS', store: 'Apple App Store', build: '2.4.0 (512)', lang: 'Swift / AVKit', testers: '112 TestFlight', submitted: 'Aug 8', status: 'Live', icon: 'ph ph-device-mobile' },
+      { platform: 'Android', store: 'Google Play', build: '2.4.0 (508)', lang: 'Kotlin / Media3', testers: '96 internal', submitted: 'Aug 8', status: 'Live', icon: 'ph ph-device-mobile-speaker' }
+    ],
+    betaFeedback: [
+      { id: 1, severity: 'Blocker', text: 'Fire TV Stick 2nd gen drops frames scrolling the guide past 10 PM blocks', platform: 'Fire TV', reporter: 'QA — Priya', time: '2 hours ago', status: 'In progress' },
+      { id: 2, severity: 'Major', text: 'Continue watching does not clear after finishing an episode on Google TV', platform: 'Google TV', reporter: 'Beta — R. Ellis', time: '5 hours ago', status: 'Triaged' },
+      { id: 3, severity: 'Minor', text: 'Caption toggle label overlaps the Spanish track name on tvOS', platform: 'Apple TV', reporter: 'Beta — M. Chen', time: 'Yesterday', status: 'Queued' },
+      { id: 4, severity: 'Major', text: 'Deep link to episode from push notification lands on the show page instead', platform: 'iOS', reporter: 'QA — Priya', time: 'Yesterday', status: 'Fixed in 2.4.1' }
+    ],
+
+    /* ---------- settings ---------- */
+    settingsTab: 'integrations',
+    settingsTabs: [
+      { id: 'integrations', label: 'Integrations', icon: 'ph ph-plugs-connected' },
+      { id: 'playback', label: 'Playback', icon: 'ph ph-play-circle' },
+      { id: 'branding', label: 'Branding', icon: 'ph ph-palette' },
+      { id: 'team', label: 'Team', icon: 'ph ph-users' },
+      { id: 'security', label: 'Security', icon: 'ph ph-lock-key' }
+    ],
+    integrations: [
+      { name: 'Maestro.io', detail: 'Live guide data, chat and moderation', connected: true, icon: 'ph ph-broadcast', color: '#FFB020', tint: 'rgba(255,176,32,.12)' },
+      { name: 'Bunny.net', detail: 'Token-secured ABR streaming and storage', connected: true, icon: 'ph ph-cloud-check', color: '#2DD4BF', tint: 'rgba(45,212,191,.12)' },
+      { name: 'Google Ad Manager', detail: 'VAST and VMAP tags, revenue reporting', connected: true, icon: 'ph ph-megaphone-simple', color: '#A78BFA', tint: 'rgba(167,139,250,.12)' },
+      { name: 'VideoElephant', detail: 'Third-party licensed catalogue and linear', connected: true, icon: 'ph ph-film-reel', color: '#FF3D71', tint: 'rgba(255,61,113,.12)' },
+      { name: 'Firebase Crashlytics', detail: 'Crash and performance logging on native builds', connected: true, icon: 'ph ph-bug-beetle', color: '#60A5FA', tint: 'rgba(96,165,250,.12)' },
+      { name: 'Stripe', detail: 'Premium subscriptions and entitlement webhooks', connected: false, icon: 'ph ph-credit-card', color: '#98A1B4', tint: 'rgba(152,161,180,.12)' }
+    ],
+    playbackSettings: [
+      { label: 'Bunny.net signed token playback', detail: 'Blocks hotlinking, tokens expire after 4 hours', on: true },
+      { label: 'Adaptive bitrate ladder', detail: '240p to 1080p, 6 renditions per title', on: true },
+      { label: 'Picture in picture on mobile', detail: 'iOS and Android, audio continues in background', on: true },
+      { label: 'Auto token refresh on TV resume', detail: 'Refreshes silently when a TV wakes from sleep', on: true },
+      { label: 'Live stream fallback overlay', detail: 'Shows a branded card instead of a black screen', on: true }
+    ],
+    subtitleLangs: [
+      { code: 'en', name: 'English', fmt: '.vtt', on: true },
+      { code: 'es', name: 'Spanish', fmt: '.vtt', on: true },
+      { code: 'pt', name: 'Portuguese', fmt: '.srt', on: true },
+      { code: 'fr', name: 'French', fmt: '.srt', on: false },
+      { code: 'de', name: 'German', fmt: '.vtt', on: false },
+      { code: 'tl', name: 'Tagalog', fmt: '.srt', on: false }
+    ],
+    team: [
+      { id: 1, name: 'Dana Mercer', email: 'dana@podvision.tv', role: 'Network Admin', initials: 'DM', tint: 'rgba(167,139,250,.18)', color: '#A78BFA' },
+      { id: 2, name: 'Curtis Boyd', email: 'curtis@podvision.tv', role: 'Content Manager', initials: 'CB', tint: 'rgba(255,176,32,.18)', color: '#FFB020' },
+      { id: 3, name: 'Priya Raman', email: 'priya@podvision.tv', role: 'QA Lead', initials: 'PR', tint: 'rgba(45,212,191,.18)', color: '#2DD4BF' },
+      { id: 4, name: 'Leo Santoro', email: 'leo@crimevault.co', role: 'Syndication Partner', initials: 'LS', tint: 'rgba(255,61,113,.18)', color: '#FF3D71' }
+    ],
+    brandColors: ['#FFB020','#FF3D71','#2DD4BF','#A78BFA','#60A5FA','#F97316'],
+    pickedColor: '#FFB020',
+    securitySettings: [
+      { label: 'Email and password sign-in', detail: 'Custom database accounts with hashed credentials', on: true },
+      { label: 'Google, Facebook and Apple sign-up', detail: 'Social auth on web, mobile and TV pairing', on: true },
+      { label: 'TV activation code pairing', detail: 'QR plus 6-character token handshake, 10 minute expiry', on: true },
+      { label: 'Two-factor for admin accounts', detail: 'Required for anyone with publish rights', on: true },
+      { label: 'Partner IP allowlist', detail: 'Restricts syndication uploads to known ranges', on: false }
+    ],
+
+    simpleModals: [
+      { id: 'podcaster', icon: 'ph ph-microphone-stage', title: 'Add a podcaster', subtitle: 'Creates a tile on every platform on the next sync', fields: ['Display name','Show name','Rev share %'], cta: 'Create tile', done: 'Podcaster tile created and queued for sync' },
+      { id: 'row', icon: 'ph ph-rows', title: 'New home row', subtitle: 'Netflix-style row rendered on TV, mobile and web', fields: ['Row title','Filter tag','Position'], cta: 'Add row', done: 'Home row added to the layout' },
+      { id: 'tag', icon: 'ph ph-megaphone-simple', title: 'Add a VAST tag', subtitle: 'Pasted tags are validated before they go live', fields: ['Tag name','VAST / VMAP URL','Placement'], cta: 'Validate and save', done: 'VAST tag validated and saved' },
+      { id: 'program', icon: 'ph ph-television-simple', title: 'Edit guide block', subtitle: 'Changes publish to Maestro.io on save', fields: ['Programme title','Start time','TV rating'], cta: 'Update block', done: 'Guide block updated and pushed to all apps' },
+      { id: 'register', icon: 'ph ph-handshake', title: 'Request a partner account', subtitle: 'We review syndication requests within two business days', fields: ['Company name','Contact email','Feed URL'], cta: 'Send request', done: 'Request sent, our team will be in touch' },
+      { id: 'invite', icon: 'ph ph-user-plus', title: 'Invite a teammate', subtitle: 'They get an email with a role-scoped login', fields: ['Full name','Work email','Role'], cta: 'Send invite', done: 'Invite sent' }
+    ],
+
+    /* ---------- data sets built in init ---------- */
+    channels: [],
+    feeds: [],
+    episodes: [],
+    podcasters: [],
+    viewers: [],
+    contentRows: [],
+
+    /* ================= methods ================= */
+    boot() {
+      this.buildData();
+      const msgs = ['Connecting to Maestro.io…','Loading guide blocks…','Verifying Bunny.net tokens…'];
+      let step = 0;
+      const t = setInterval(() => {
+        step++;
+        this.splashProgress = Math.min(100, step * 34);
+        this.splashMsg = msgs[Math.min(step, msgs.length - 1)];
+        if (step >= 3) clearInterval(t);
+      }, 550);
+      setTimeout(() => { this.screen = 'login'; }, 2000);
+      window.addEventListener('resize', () => { if (window.innerWidth >= 1024) this.sidebarOpen = false; });
+    },
+
+    get timeSlots() {
+      const base = ['7:30 PM','8:00 PM','8:30 PM','9:00 PM','9:30 PM','10:00 PM','10:30 PM','11:00 PM','11:30 PM','12:00 AM','12:30 AM','1:00 AM','1:30 AM','2:00 AM','2:30 AM','3:00 AM','3:30 AM','4:00 AM','4:30 AM','5:00 AM'];
+      return base.slice(this.guideOffset, this.guideOffset + 12);
+    },
+
+    handleLogin() {
+      this.errors = { email: '', password: '' };
+      if (!this.loginEmail.includes('@')) this.errors.email = 'Enter a valid work email';
+      if (this.loginPassword.length < 5) this.errors.password = 'Password must be at least 5 characters';
+      if (this.errors.email || this.errors.password) return;
+      this.signingIn = true;
+      setTimeout(() => {
+        this.signingIn = false;
+        this.screen = 'app';
+        this.loading = true;
+        this.view = this.activeRole === 'partner' ? 'syndication' : 'dashboard';
+        setTimeout(() => { this.loading = false; this.$nextTick(() => this.drawCharts()); }, 1100);
+        this.toast('Signed in as ' + this.roleLabel(), 'success');
+      }, 900);
+    },
+
+    doLogout() {
+      this.modal = null;
+      this.screen = 'login';
+      this.sidebarOpen = false;
+      this.view = 'dashboard';
+      this.loginPassword = 'demo123';
+      Object.values(this.charts).forEach(c => c && c.destroy());
+      this.charts = {};
+      this.toast('Signed out of the network portal', 'info');
+    },
+
+    go(id) {
+      this.view = id;
+      this.sidebarOpen = false;
+      this.page = 1;
+      this.$nextTick(() => this.drawCharts());
+    },
+
+    viewMeta() {
+      const map = {
+        dashboard: { section: 'Network', title: 'Network dashboard' },
+        epg: { section: 'Network', title: 'Live guide (EPG)' },
+        library: { section: 'Content', title: 'VOD library' },
+        podcasters: { section: 'Content', title: 'Podcasters' },
+        syndication: { section: 'Content', title: 'Universal syndicator' },
+        ads: { section: 'Monetisation', title: 'Ad server' },
+        analytics: { section: 'Monetisation', title: 'Analytics & reports' },
+        viewers: { section: 'Audience', title: 'Viewers & entitlements' },
+        devices: { section: 'Audience', title: 'Device pairing' },
+        apps: { section: 'Operations', title: 'App releases' },
+        settings: { section: 'Operations', title: 'Settings' }
+      };
+      return map[this.view] || { section: 'Network', title: 'Podvision TV' };
+    },
+
+    roleLabel() { return (this.roles.find(r => r.id === this.activeRole) || {}).label || 'Network Admin'; },
+    greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning, Dana' : h < 18 ? 'Good afternoon, Dana' : 'Good evening, Dana'; },
+    get unreadCount() { return this.notifications.filter(n => !n.read).length; },
+    markAllRead() { this.notifications.forEach(n => n.read = true); this.toast('All alerts marked as read', 'success'); },
+
+    refresh() {
+      if (this.refreshing) return;
+      this.refreshing = true;
+      setTimeout(() => {
+        this.refreshing = false;
+        this.liveViewers = 11800 + Math.floor(Math.random() * 1400);
+        this.lastSync = 'just now';
+        this.toast('Guide, library and ad stats refreshed', 'success');
+      }, 1200);
+    },
+
+    ptrStart(e) { if (window.scrollY <= 0) this.ptrStartY = e.touches[0].clientY; },
+    ptrMove(e) {
+      if (!this.ptrStartY || window.scrollY > 0) return;
+      const d = e.touches[0].clientY - this.ptrStartY;
+      if (d > 0) this.ptrOffset = Math.min(d * 0.55, 90);
+    },
+    ptrEnd() {
+      if (this.ptrOffset > 60) this.refresh();
+      this.ptrOffset = 0;
+      this.ptrStartY = 0;
+    },
+
+    openModal(id) { this.modal = id; this.notifOpen = false; this.profileOpen = false; },
+    openEpisode(e) { this.selected = e; this.modal = 'episode'; },
+    openPodcaster(p) {
+      const ep = this.episodes.find(e => e.podcaster === p.name) || this.episodes[0];
+      this.selected = Object.assign({}, ep, { show: p.show, title: p.name + ' — latest episode' });
+      this.modal = 'episode';
+    },
+    selectProgram(c, p) {
+      this.activeProgram = { title: p.title, channel: c.name, slot: p.slot, rating: p.rating, viewers: c.viewers, desc: p.desc || 'Scheduled linear block pulled from the Maestro.io guide feed.' };
+      this.toast('Now previewing ' + p.title, 'info');
+    },
+
+    toast(message, type = 'success') {
+      this.toastData = { show: true, message, type };
+      clearTimeout(this._t);
+      this._t = setTimeout(() => this.toastData.show = false, 3600);
+    },
+    exportData(what) { this.toast(what + ' exported as CSV', 'success'); },
+
+    statusTone(s) {
+      return s === 'Published' ? 'bg-vod-500/15 text-vod-500'
+        : s === 'Scheduled' ? 'bg-brand-500/15 text-brand-400'
+        : s === 'Transcoding' ? 'bg-pro-600/20 text-pro-500'
+        : 'bg-ink-700 text-ink-300';
+    },
+    feedTone(t) {
+      return t === 'VAST' ? 'bg-pro-600/20 text-pro-500'
+        : t === 'JSON' ? 'bg-vod-500/15 text-vod-500'
+        : t === 'MRSS' ? 'bg-brand-500/15 text-brand-400'
+        : 'bg-ink-800 text-ink-300';
+    },
+    releaseTone(s) {
+      return s === 'Live' ? 'bg-vod-500/15 text-vod-500' : s === 'In review' ? 'bg-brand-500/15 text-brand-400' : 'bg-ink-700 text-ink-300';
+    },
+    deviceIcon(p) {
+      const m = { 'Roku': 'ph ph-television', 'Apple TV': 'ph ph-apple-logo', 'Fire TV': 'ph ph-monitor-play', 'Google TV': 'ph ph-google-logo', 'iOS': 'ph ph-device-mobile', 'Android': 'ph ph-device-mobile-speaker', 'Web': 'ph ph-globe-hemisphere-west' };
+      return m[p] || 'ph ph-device-tablet';
+    },
+
+    filteredChannels() {
+      if (this.guideFilter === 'All channels') return this.channels;
+      return this.channels.filter(c => c.genre === this.guideFilter);
+    },
+
+    visibleRows() {
+      const cat = this.activeCategory;
+      return this.contentRows
+        .map(r => ({ title: r.title, items: this.episodes.filter(r.fn).filter(e => cat === 'All' || e.cat === cat) }))
+        .filter(r => r.items.length > 0);
+    },
+
+    filteredEpisodes() {
+      const q = (this.episodeSearch || this.globalSearch).toLowerCase();
+      return this.episodes.filter(e =>
+        (!q || e.title.toLowerCase().includes(q) || e.show.toLowerCase().includes(q) || e.podcaster.toLowerCase().includes(q) || e.source.toLowerCase().includes(q)) &&
+        (this.episodeStatus === 'All statuses' || e.status === this.episodeStatus) &&
+        (this.episodeRating === 'All ratings' || e.rating === this.episodeRating)
+      );
+    },
+    totalPages() { return Math.max(1, Math.ceil(this.filteredEpisodes().length / this.perPage)); },
+    pagedEpisodes() {
+      const p = Math.min(this.page, this.totalPages());
+      return this.filteredEpisodes().slice((p - 1) * this.perPage, p * this.perPage);
+    },
+    episodeMetrics(e) {
+      return [
+        { label: 'Views', value: e.views || '—' },
+        { label: 'Avg completion', value: (e.completion || 68) + '%' },
+        { label: 'Ad pods', value: e.pods || 2 },
+        { label: 'Status', value: e.status || 'Published' }
+      ];
+    },
+
+    filteredPodcasters() {
+      const q = this.podcasterSearch.toLowerCase();
+      return this.podcasters.filter(p => !q || p.name.toLowerCase().includes(q) || p.show.toLowerCase().includes(q));
+    },
+
+    filteredViewers() {
+      const q = this.viewerSearch.toLowerCase();
+      return this.viewers.filter(v =>
+        (!q || v.name.toLowerCase().includes(q) || v.email.toLowerCase().includes(q)) &&
+        (this.viewerPlan === 'All plans' || v.plan === this.viewerPlan)
+      );
+    },
+
+    saveFeed() {
+      this.feedError = '';
+      if (!this.newFeed.name.trim()) { this.feedError = 'Give the feed a name your team will recognise'; return; }
+      if (!this.newFeed.url.startsWith('http')) { this.feedError = 'Source URL must start with http or https'; return; }
+      this.feeds.unshift({
+        id: Date.now(), name: this.newFeed.name, url: this.newFeed.url, type: this.newFeed.type,
+        mapped: this.newFeed.mapped, items: 0, last: 'ingesting…', errors: 0, active: true
+      });
+      this.newFeed = { name: '', url: '', type: 'MRSS', mapped: 'VOD library' };
+      this.modal = null;
+      this.toast('Feed mapped and queued for ingest', 'success');
+    },
+    removeFeed(f) {
+      this.feeds = this.feeds.filter(x => x.id !== f.id);
+      this.toast(f.name + ' removed from syndication', 'success');
+    },
+    rotateCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      this.pairCode = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      this.qrCells = this.qrCells.map(c => ({ i: c.i, on: Math.random() > 0.45 }));
+      this.toast('New activation code issued, valid for 10 minutes', 'success');
+    },
+    revokeDevice(d) {
+      this.pairedDevices = this.pairedDevices.filter(x => x.id !== d.id);
+      this.toast(d.label + ' unpaired', 'success');
+    },
+
+    /* ---------- charts ---------- */
+    drawCharts() {
+      if (typeof Chart === 'undefined') return;
+      Chart.defaults.color = '#6B7488';
+      Chart.defaults.font.family = 'DM Sans';
+      Chart.defaults.borderColor = '#1A1F2B';
+      const mk = (key, id, cfg) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (this.charts[key]) this.charts[key].destroy();
+        this.charts[key] = new Chart(el, cfg);
+      };
+      const grid = { grid: { color: '#161A24' }, ticks: { font: { size: 11 } } };
+
+      if (this.view === 'dashboard' && !this.loading) {
+        const labels = this.chartRange === '24h'
+          ? ['12a','3a','6a','9a','12p','3p','6p','8p','9p','10p','11p']
+          : this.chartRange === '7d' ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+          : ['W1','W2','W3','W4'];
+        const live = this.chartRange === '24h' ? [2100,1400,1900,3600,5200,6800,9800,12480,11900,9400,6100]
+          : this.chartRange === '7d' ? [7400,6900,7800,8600,10400,12900,12480] : [42000,46500,51200,55800];
+        const vod = this.chartRange === '24h' ? [3200,2100,2600,5100,7400,8800,11200,13600,13100,11400,8200]
+          : this.chartRange === '7d' ? [9200,8800,9600,10400,12200,14800,13600] : [51000,54800,58400,63200];
+        mk('viewers', 'viewersChart', {
+          type: 'line',
+          data: { labels, datasets: [
+            { label: 'Live channels', data: live, borderColor: '#FF3D71', backgroundColor: 'rgba(255,61,113,.14)', fill: true, tension: .38, borderWidth: 2, pointRadius: 0 },
+            { label: 'On demand', data: vod, borderColor: '#FFB020', backgroundColor: 'rgba(255,176,32,.12)', fill: true, tension: .38, borderWidth: 2, pointRadius: 0 }
+          ]},
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } } }, scales: { x: grid, y: Object.assign({ beginAtZero: true }, grid) } }
+        });
+        mk('platform', 'platformChart', {
+          type: 'doughnut',
+          data: { labels: this.platformShare.map(p => p.name), datasets: [{ data: this.platformShare.map(p => p.value), backgroundColor: this.platformShare.map(p => p.color), borderColor: '#0F1219', borderWidth: 3 }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { display: false } } }
+        });
+      }
+
+      if (this.view === 'ads') {
+        mk('ads', 'adChart', {
+          type: 'bar',
+          data: { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], datasets: [
+            { label: 'Filled by GAM / VideoElephant', data: [88,91,89,93,90,94,91], backgroundColor: '#FFB020', borderRadius: 6, stack: 's' },
+            { label: 'House ad fallback', data: [12,9,11,7,10,6,9], backgroundColor: '#2E3546', borderRadius: 6, stack: 's' }
+          ]},
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } } }, scales: { x: Object.assign({ stacked: true }, grid), y: Object.assign({ stacked: true, max: 100 }, grid) } }
+        });
+      }
+
+      if (this.view === 'analytics') {
+        mk('revenue', 'revenueChart', {
+          type: 'bar',
+          data: { labels: ['Jun 16','Jun 23','Jun 30','Jul 7','Jul 14','Jul 21','Jul 28','Aug 4'], datasets: [
+            { label: 'CTV', data: [18200,19400,21100,22800,24600,26100,27800,29400], backgroundColor: '#FFB020', borderRadius: 6 },
+            { label: 'Mobile', data: [7100,7600,8200,8800,9100,9700,10400,11200], backgroundColor: '#2DD4BF', borderRadius: 6 },
+            { label: 'Web', data: [3200,3400,3300,3700,3900,4100,4300,4600], backgroundColor: '#A78BFA', borderRadius: 6 }
+          ]},
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } } }, scales: { x: Object.assign({ stacked: true }, grid), y: Object.assign({ stacked: true }, grid) } }
+        });
+      }
+    },
+
+    /* ---------- demo data ---------- */
+    buildData() {
+      this.qrCells = Array.from({ length: 64 }, (_, i) => ({ i, on: [0,1,2,7,8,9,14,15,17,19,21,23,24,26,28,30,33,35,36,38,40,42,44,45,47,49,51,53,55,56,58,60,62,63].includes(i) }));
+
+      const mkPrograms = (rows) => {
+        let cursor = 0;
+        return rows.map((r, i) => {
+          const start = cursor; cursor += r[2];
+          return {
+            id: r[0] + i, title: r[0], host: r[1], span: r[2], rating: r[3], cc: r[4] !== false, ads: r[5] || '',
+            now: start <= 1 && cursor > 1,
+            slot: '', desc: r[6] || ''
+          };
+        });
+      };
+
+      this.channels = [
+        { id: 1, number: 101, name: 'Podvision Main', short: 'PV', genre: 'Talk', tint: 'rgba(255,176,32,.16)', color: '#FFB020', viewers: '4,182', nowPlaying: 'The Late Pod Show', endsAt: '9:00 PM',
+          programs: mkPrograms([['Pre-Show Warmup','Marcus Vane',1,'TV-PG',true,'1 pod'],['The Late Pod Show','Marcus Vane',2,'TV-14',true,'2 pods','Live studio episode with a surprise guest, taped in Atlanta.'],['Podvision Roundtable','Ensemble',2,'TV-14',true,'2 pods'],['Best of the Week','Network',3,'TV-PG',true,'3 pods'],['Overnight Loop','Network',4,'TV-G',true,'']]) },
+        { id: 2, number: 102, name: 'Crime Vault 24/7', short: 'CV', genre: 'True Crime', tint: 'rgba(255,61,113,.16)', color: '#FF3D71', viewers: '3,047', nowPlaying: 'Cold Case Carolina', endsAt: '9:30 PM',
+          programs: mkPrograms([['Case Files Recap','Nora Beckett',2,'TV-14',true,'2 pods'],['Cold Case Carolina','Nora Beckett',2,'TV-MA',true,'2 pods','Long-form investigation into a 1997 disappearance off Marsh Road.'],['The Marsh Road Tape','Nora Beckett',3,'TV-MA',true,'3 pods'],['Unsolved Overnight','Network',5,'TV-14',true,'']]) },
+        { id: 3, number: 103, name: 'Comedy Vault', short: 'CM', genre: 'Comedy', tint: 'rgba(167,139,250,.16)', color: '#A78BFA', viewers: '2,914', nowPlaying: 'Two Mics One Kitchen', endsAt: '9:00 PM',
+          programs: mkPrograms([['Open Mic Replays','Various',1,'TV-14',true,'1 pod'],['Two Mics One Kitchen','Rey & Dot',2,'TV-14',true,'2 pods'],['Roast Night Live','Dot Ferreira',2,'TV-MA',true,'2 pods'],['Sketch Vault','Network',3,'TV-14',true,'2 pods'],['Late Laughs Loop','Network',4,'TV-14',true,'']]) },
+        { id: 4, number: 104, name: 'Southside Sports', short: 'SS', genre: 'Sports', tint: 'rgba(45,212,191,.16)', color: '#2DD4BF', viewers: '1,806', nowPlaying: 'Draft Night Chaos', endsAt: '10:00 PM',
+          programs: mkPrograms([['Pregame Pod','Andre Whitlock',1,'TV-PG',true,'1 pod'],['Draft Night Chaos','Andre Whitlock',3,'TV-PG',true,'3 pods'],['Film Room Fridays','Andre Whitlock',2,'TV-PG',true,'2 pods'],['Sports Desk Rewind','Network',2,'TV-PG',true,'2 pods'],['Overnight Highlights','Network',4,'TV-G',true,'']]) },
+        { id: 5, number: 105, name: 'Nashville Sessions', short: 'NS', genre: 'Music', tint: 'rgba(96,165,250,.16)', color: '#60A5FA', viewers: '1,462', nowPlaying: 'Live from The Basement', endsAt: '9:30 PM',
+          programs: mkPrograms([['Sound Check','Hallie Doss',2,'TV-G',true,'1 pod'],['Live from The Basement','Hallie Doss',2,'TV-PG',true,'2 pods'],['Songwriter Rounds','Hallie Doss',2,'TV-G',true,'2 pods'],['Vinyl Hour','Network',2,'TV-G',true,'1 pod'],['Late Night Sessions','Network',4,'TV-G',true,'']]) },
+        { id: 6, number: 106, name: 'Founders After Dark', short: 'FA', genre: 'Talk', tint: 'rgba(255,176,32,.16)', color: '#FFB020', viewers: '1,128', nowPlaying: 'Raising in a Down Market', endsAt: '9:00 PM',
+          programs: mkPrograms([['Startup Standup','Yusuf Karim',1,'TV-PG',true,'1 pod'],['Raising in a Down Market','Yusuf Karim',2,'TV-PG',true,'2 pods'],['Operator Stories','Yusuf Karim',2,'TV-PG',true,'2 pods'],['Deal Desk Replay','Network',3,'TV-PG',true,'2 pods'],['Business Overnight','Network',4,'TV-G',true,'']]) },
+        { id: 7, number: 107, name: 'Faith & Family', short: 'FF', genre: 'Faith', tint: 'rgba(45,212,191,.16)', color: '#2DD4BF', viewers: '974', nowPlaying: 'Sunday Table Talk', endsAt: '9:00 PM',
+          programs: mkPrograms([['Morning Devotion Replay','Pastor Ray Ellis',1,'TV-G',true,''],['Sunday Table Talk','Pastor Ray Ellis',2,'TV-G',true,'1 pod'],['Family Room','The Okafors',2,'TV-G',true,'1 pod'],['Gospel Sessions','Network',3,'TV-G',true,'1 pod'],['Quiet Hours','Network',4,'TV-G',true,'']]) },
+        { id: 8, number: 108, name: 'Podvision Latino', short: 'PL', genre: 'Talk', tint: 'rgba(255,61,113,.16)', color: '#FF3D71', viewers: '862', nowPlaying: 'La Mesa Redonda', endsAt: '9:30 PM',
+          programs: mkPrograms([['Café con Pods','Ana Duarte',2,'TV-PG',true,'1 pod'],['La Mesa Redonda','Ana Duarte',2,'TV-14',true,'2 pods'],['Historias Reales','Ana Duarte',2,'TV-14',true,'2 pods'],['Música y Charla','Network',2,'TV-PG',true,'1 pod'],['Trasnoche','Network',4,'TV-PG',true,'']]) }
+      ];
+      this.channels.forEach(c => c.programs.forEach(p => { if (!p.slot) p.slot = '8:00 PM – 9:00 PM ET'; }));
+
+      const E = (id, title, show, podcaster, cat, rating, duration, status, views, premium, progress, cc, langs, cols) => ({
+        id, title, show, podcaster, cat, rating, duration, status, views, premium, progress, cc, langs,
+        c1: cols.c1, c2: cols.c2, source: 'bunny://vod/pv-' + (1000 + id),
+        completion: 55 + (id * 3) % 40, pods: 1 + (id % 3),
+        desc: show + ' — ' + title + '. Recorded at the Podvision studio and published to every platform with captions and TV ratings attached.'
+      });
+      this.episodes = [
+        E(1,'Ep. 214 "Studio Blackout"','The Late Pod Show','Marcus Vane','Interviews','TV-14','61 min','Published','84.2K',false,62,true,'EN, ES',g('#FFB020','#E11D55')),
+        E(2,'Ep. 213 "The Green Room Tapes"','The Late Pod Show','Marcus Vane','Interviews','TV-14','58 min','Published','52.1K',false,0,true,'EN, ES',g('#F97316','#B45309')),
+        E(3,'Ep. 47 "The Marsh Road Tape"','Cold Case Carolina','Nora Beckett','True Crime','TV-MA','45 min','Published','71.9K',true,24,true,'EN, ES, PT',g('#FF3D71','#4C1D95')),
+        E(4,'Ep. 46 "Two Miles of Nothing"','Cold Case Carolina','Nora Beckett','True Crime','TV-MA','48 min','Published','44.6K',true,0,true,'EN, ES',g('#7C3AED','#1E1B4B')),
+        E(5,'Live from The Basement','Nashville Sessions','Hallie Doss','Music','TV-PG','60 min','Published','58.4K',false,88,true,'EN',g('#60A5FA','#1E3A8A')),
+        E(6,'Songwriter Rounds Vol. 9','Nashville Sessions','Hallie Doss','Music','TV-G','52 min','Scheduled','—',false,0,false,'',g('#2DD4BF','#0F766E')),
+        E(7,'Ep. 88 "Draft Night Chaos"','Southside Sports Pod','Andre Whitlock','Sports','TV-PG','72 min','Published','42.7K',false,0,true,'EN',g('#22C55E','#14532D')),
+        E(8,'Ep. 87 "Trade Deadline Meltdown"','Southside Sports Pod','Andre Whitlock','Sports','TV-PG','68 min','Published','38.9K',false,41,true,'EN',g('#0EA5E9','#0C4A6E')),
+        E(9,'Ep. 12 "Raising in a Down Market"','Founders After Dark','Yusuf Karim','Business','TV-PG','48 min','Published','31.5K',false,9,true,'EN, ES',g('#FFB020','#7A4B00')),
+        E(10,'Ep. 11 "The First Ten Hires"','Founders After Dark','Yusuf Karim','Business','TV-PG','44 min','Published','27.3K',false,0,true,'EN',g('#A78BFA','#312E81')),
+        E(11,'Roast Night Live — Atlanta','Comedy Vault','Dot Ferreira','Comedy','TV-MA','55 min','Published','49.8K',true,0,true,'EN, ES',g('#A78BFA','#6D28D9')),
+        E(12,'Two Mics One Kitchen — Ep. 30','Comedy Vault','Rey Alcantara','Comedy','TV-14','41 min','Transcoding','—',false,0,false,'',g('#F472B6','#831843')),
+        E(13,'Sunday Table Talk — Week 32','Faith & Family Hour','Pastor Ray Ellis','Faith','TV-G','50 min','Published','19.4K',false,0,true,'EN, ES',g('#2DD4BF','#134E4A')),
+        E(14,'La Mesa Redonda — Ep. 61','Podvision Latino','Ana Duarte','Interviews','TV-14','54 min','Published','23.8K',false,33,true,'ES, EN',g('#FF3D71','#7F1D1D')),
+        E(15,'Historias Reales — Ep. 18','Podvision Latino','Ana Duarte','True Crime','TV-14','46 min','Draft','—',false,0,false,'',g('#FB7185','#4C0519')),
+        E(16,'Open Mic Vault — Best of July','Comedy Vault','Various','Comedy','TV-14','63 min','Published','16.2K',false,0,true,'EN',g('#818CF8','#1E1B4B'))
+      ];
+
+      this.contentRows = [
+        { title: 'Continue watching', fn: e => e.progress > 0 },
+        { title: 'Live now on Podvision', fn: e => ['Published'].includes(e.status) && ['Interviews','Talk'].includes(e.cat) },
+        { title: 'True crime marathon', fn: e => e.cat === 'True Crime' },
+        { title: 'Comedy vault picks', fn: e => e.cat === 'Comedy' },
+        { title: 'Premium only', fn: e => e.premium },
+        { title: 'New this week', fn: e => e.status === 'Published' }
+      ];
+
+      this.podcasters = [
+        { id: 1, name: 'Marcus Vane', show: 'The Late Pod Show', initials: 'MV', episodes: 214, subs: '92.4K', revenue: '$8.2K', live: true, c1: '#FFB020', c2: '#F97316' },
+        { id: 2, name: 'Nora Beckett', show: 'Cold Case Carolina', initials: 'NB', episodes: 47, subs: '78.1K', revenue: '$6.9K', live: true, c1: '#FF3D71', c2: '#A78BFA' },
+        { id: 3, name: 'Dot Ferreira', show: 'Comedy Vault', initials: 'DF', episodes: 132, subs: '64.7K', revenue: '$5.4K', live: false, c1: '#A78BFA', c2: '#60A5FA' },
+        { id: 4, name: 'Andre Whitlock', show: 'Southside Sports Pod', initials: 'AW', episodes: 88, subs: '51.2K', revenue: '$4.1K', live: true, c1: '#2DD4BF', c2: '#22C55E' },
+        { id: 5, name: 'Hallie Doss', show: 'Nashville Sessions', initials: 'HD', episodes: 63, subs: '44.9K', revenue: '$3.6K', live: true, c1: '#60A5FA', c2: '#2DD4BF' },
+        { id: 6, name: 'Yusuf Karim', show: 'Founders After Dark', initials: 'YK', episodes: 12, subs: '21.3K', revenue: '$1.8K', live: false, c1: '#FFB020', c2: '#A78BFA' },
+        { id: 7, name: 'Ana Duarte', show: 'Podvision Latino', initials: 'AD', episodes: 61, subs: '33.5K', revenue: '$2.7K', live: true, c1: '#FF3D71', c2: '#FB7185' },
+        { id: 8, name: 'Pastor Ray Ellis', show: 'Faith & Family Hour', initials: 'RE', episodes: 32, subs: '18.6K', revenue: '$1.2K', live: false, c1: '#2DD4BF', c2: '#0EA5E9' }
+      ];
+
+      this.feeds = [
+        { id: 1, name: 'Podvision Studio MRSS', url: 'https://cdn.podvision.tv/feeds/studio.xml', type: 'MRSS', mapped: 'VOD library', items: 212, last: '4:00 PM', errors: 0, active: true },
+        { id: 2, name: 'VideoElephant Documentaries', url: 'https://api.videoelephant.tv/v2/podvision/docs.json', type: 'JSON', mapped: 'VOD library', items: 486, last: '8:02 PM', errors: 0, active: true },
+        { id: 3, name: 'Crime Vault Weekly', url: 'https://feeds.crimevault.co/podvision.xml', type: 'XML', mapped: 'Live guide channel', items: 94, last: '7:31 PM', errors: 3, active: true },
+        { id: 4, name: 'Nashville Sessions Live', url: 'https://partners.nashvillesessions.com/feed.json', type: 'JSON', mapped: 'Live guide channel', items: 63, last: '5:48 PM', errors: 0, active: true },
+        { id: 5, name: 'GAM House Pod Fallback', url: 'https://pubads.g.doubleclick.net/gampad/ads?iu=/podvision/house', type: 'VAST', mapped: 'Ad pods', items: 8, last: '8:10 PM', errors: 0, active: true },
+        { id: 6, name: 'Latino Partner Network', url: 'https://feeds.latinopods.mx/podvision.xml', type: 'MRSS', mapped: 'VOD library', items: 128, last: '2:15 PM', errors: 1, active: true },
+        { id: 7, name: 'Faith Network Syndication', url: 'https://faithnet.org/feeds/podvision.xml', type: 'XML', mapped: 'VOD library', items: 71, last: 'Yesterday', errors: 0, active: false }
+      ];
+
+      const V = (id, name, email, plan, devices, resume, progress, hours, auth, authIcon, tint, color) => ({
+        id, name, email, plan, devices, resume, progress, hours, auth, authIcon, tint, color,
+        initials: name.split(' ').map(n => n[0]).join('')
+      });
+      this.viewers = [
+        V(1,'Jordan Alvarez','j.alvarez@gmail.com','Premium',['Roku','iOS'],'The Late Pod Show — Ep. 214',62,'41h 12m','Google','ph ph-google-logo','rgba(255,176,32,.18)','#FFB020'),
+        V(2,'Mia Chen','m.chen@outlook.com','Premium',['Apple TV','iOS','Web'],'Cold Case Carolina — Ep. 47',24,'38h 04m','Apple','ph ph-apple-logo','rgba(167,139,250,.18)','#A78BFA'),
+        V(3,'Tasha Brooks','tasha.brooks@yahoo.com','Free',['Fire TV'],'Comedy Vault — Roast Night',77,'12h 46m','Email','ph ph-envelope-simple','rgba(45,212,191,.18)','#2DD4BF'),
+        V(4,'Daniel Okafor','d.okafor@gmail.com','Founding',['Google TV','Android','Web'],'Nashville Sessions — Basement',88,'64h 33m','Google','ph ph-google-logo','rgba(255,61,113,.18)','#FF3D71'),
+        V(5,'Sam Reyes','sam.reyes@icloud.com','Free',['Android'],'Southside Sports — Ep. 88',15,'6h 21m','Facebook','ph ph-facebook-logo','rgba(96,165,250,.18)','#60A5FA'),
+        V(6,'Priya Raman','priya.raman@gmail.com','Premium',['Roku','Apple TV','iOS'],'Founders After Dark — Ep. 12',9,'29h 58m','Apple','ph ph-apple-logo','rgba(255,176,32,.18)','#FFB020'),
+        V(7,'Kevin Duarte','kevin.d@protonmail.com','Free',['Web'],'Podvision Latino — Ep. 61',33,'4h 12m','Email','ph ph-envelope-simple','rgba(45,212,191,.18)','#2DD4BF'),
+        V(8,'Nia Thompson','nia.t@gmail.com','Premium',['Fire TV','Android'],'Faith & Family Hour — Week 32',51,'22h 07m','Google','ph ph-google-logo','rgba(167,139,250,.18)','#A78BFA')
+      ];
+    }
+  }
+}
+</script>
+</body>
+</html>
