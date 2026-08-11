@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+  The grid's public interface. Everything the Scene needs to drive the guide,
+  and nothing about how the guide is drawn.
+
+  Note what is NOT here: no RowList, no MarkupGrid. Both lay out on a uniform
+  column pitch, and a time grid is by definition non-uniform. Fighting that with
+  per-item width overrides costs more than owning the layout outright, and it
+  still breaks the moment a program crosses the window edge.
+-->
+<component name="EpgGrid" extends="Group">
+
+  <interface>
+    <!-- Written by EpgLoaderTask. Timestamps already reduced to integer
+         minutes and programs pre-sorted by start, because the render thread
+         must never parse a date. -->
+    <field id="channels" type="array" />
+
+    <field id="windowStartMinutes" type="integer" value="0" />
+    <field id="nowMinutes" type="integer" value="0" />
+    <field id="gridWidth" type="integer" value="1360" />
+
+    <!-- Read by the Scene. -->
+    <field id="focusedProgram" type="assocarray" />
+    <field id="playRequest" type="assocarray" alwaysNotify="true" />
+    <field id="reminderRequest" type="assocarray" alwaysNotify="true" />
+  </interface>
+
+  <script type="text/brightscript" uri="pkg:/components/EPG/EpgGrid.brs" />
+
+  <children>
+
+    <Rectangle id="channelColumnBg" width="220" height="760" color="0x11131AFF" />
+    <Group id="channelColumn" translation="[0,0]" />
+
+    <!-- Everything time-positioned lives under here so panning the window is a
+         single translation instead of a per-tile write. -->
+    <Group id="viewport" translation="[220,0]" clippingRect="[0,0,1360,760]">
+      <Group id="rowsContainer" />
+
+      <!-- Drawn above the tiles, below the focus ring. -->
+      <Rectangle id="nowLine" width="3" height="760" color="0xE0245EFF" visible="false" />
+
+      <!-- One ring for the whole grid. See renderFocus() for why. -->
+      <Rectangle id="focusRing" color="0x00000000" visible="false">
+        <Rectangle id="focusRingBorder" color="0xFFFFFFFF" opacity="0.9" />
+      </Rectangle>
+    </Group>
+
+    <!-- Detail panel for the focused program. Populated from memory on every
+         focus change, never fetched. -->
+    <Group id="detailPanel" translation="[220,780]">
+      <Label id="detailTitle" width="1360" />
+      <Label id="detailMeta" width="1360" translation="[0,40]" />
+    </Group>
+
+    <!-- Empty state. A guide with no schedule must say so rather than render an
+         empty grid that reads as a failed load. -->
+    <Group id="emptyState" visible="false" translation="[660,340]">
+      <Label id="emptyStateLabel" text="No schedule available right now" />
+    </Group>
+
+    <!-- 90ms. Long enough to swallow a burst of held-key repeats, short enough
+         that a single deliberate press still feels immediate. -->
+    <Timer id="repaintTimer" duration="0.09" repeat="false" />
+
+  </children>
+
+</component>
